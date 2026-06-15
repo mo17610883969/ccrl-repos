@@ -106,7 +106,7 @@ I2Cdev::I2Cdev() {
 int8_t I2Cdev::readBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t *data, uint16_t timeout, void *wireObj) {
     uint8_t b;
     uint8_t count = readByte(devAddr, regAddr, &b, timeout, wireObj);
-    *data = b & (1 << bitNum);
+    *data = (b >> bitNum) & 1;
     return count;
 }
 
@@ -121,7 +121,7 @@ int8_t I2Cdev::readBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t
 int8_t I2Cdev::readBitW(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint16_t *data, uint16_t timeout, void *wireObj) {
     uint16_t b;
     uint8_t count = readWord(devAddr, regAddr, &b, timeout, wireObj);
-    *data = b & (1 << bitNum);
+    *data = (b >> bitNum) & 1;
     return count;
 }
 
