@@ -238,27 +238,25 @@ int16_t ADS1115::getConversionP3GND() {
  *        will be executed and the conversion results will be polled.
  */
 float ADS1115::getMilliVolts(bool triggerAndPoll) {
-  switch (pgaMode) { 
+  switch (pgaMode) {
     case ADS1115_PGA_6P144:
       return (getConversion(triggerAndPoll) * ADS1115_MV_6P144);
-      break;    
     case ADS1115_PGA_4P096:
       return (getConversion(triggerAndPoll) * ADS1115_MV_4P096);
-      break;             
-    case ADS1115_PGA_2P048:    
+    case ADS1115_PGA_2P048:
       return (getConversion(triggerAndPoll) * ADS1115_MV_2P048);
-      break;       
-    case ADS1115_PGA_1P024:     
+    case ADS1115_PGA_1P024:
       return (getConversion(triggerAndPoll) * ADS1115_MV_1P024);
-      break;       
-    case ADS1115_PGA_0P512:      
+    case ADS1115_PGA_0P512:
       return (getConversion(triggerAndPoll) * ADS1115_MV_0P512);
-      break;       
-    case ADS1115_PGA_0P256:           
-    case ADS1115_PGA_0P256B:          
-    case ADS1115_PGA_0P256C:      
+    case ADS1115_PGA_0P256:
+    case ADS1115_PGA_0P256B:
+    case ADS1115_PGA_0P256C:
       return (getConversion(triggerAndPoll) * ADS1115_MV_0P256);
-      break;       
+    default:
+      // pgaMode is corrupted (e.g. I2C failure or memory corruption).
+      // Fall back to the default PGA 2.048V multiplier.
+      return (getConversion(triggerAndPoll) * ADS1115_MV_2P048);
   }
 }
 
@@ -277,24 +275,22 @@ float ADS1115::getMvPerCount() {
   switch (pgaMode) {
     case ADS1115_PGA_6P144:
       return ADS1115_MV_6P144;
-      break;    
     case ADS1115_PGA_4P096:
-      return  ADS1115_MV_4P096;
-      break;             
-    case ADS1115_PGA_2P048:    
+      return ADS1115_MV_4P096;
+    case ADS1115_PGA_2P048:
       return ADS1115_MV_2P048;
-      break;       
-    case ADS1115_PGA_1P024:     
+    case ADS1115_PGA_1P024:
       return ADS1115_MV_1P024;
-      break;       
-    case ADS1115_PGA_0P512:      
+    case ADS1115_PGA_0P512:
       return ADS1115_MV_0P512;
-      break;       
-    case ADS1115_PGA_0P256:           
-    case ADS1115_PGA_0P256B:          
-    case ADS1115_PGA_0P256C:      
+    case ADS1115_PGA_0P256:
+    case ADS1115_PGA_0P256B:
+    case ADS1115_PGA_0P256C:
       return ADS1115_MV_0P256;
-      break;       
+    default:
+      // pgaMode is corrupted (e.g. I2C failure or memory corruption).
+      // Fall back to the default PGA 2.048V multiplier.
+      return ADS1115_MV_2P048;
   }
 }
 
