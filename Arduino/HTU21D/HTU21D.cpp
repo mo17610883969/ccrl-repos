@@ -59,30 +59,62 @@ bool HTU21D::testConnection() {
     return buffer[0] == 0x2;
 }
 
-/** Reads and returns the temperature, ignores the CRC field.
- * @return The measured temperature, or NaN if the operation failed.
+/** Computes the CRC-8 checksum used by the HTU21D.
+ * Polynomial x^8 + x^5 + x^4 + 1 (0x131), initialization 0x00, MSB first,
+ * as specified in the HTU21D datasheet.
+ * @param data Pointer to the data bytes the checksum is calculated over.
+ * @param length Number of data bytes.
+ * @return The computed CRC-8 checksum.
+ */
+static uint8_t HTU21D_crc8(const uint8_t *data, uint8_t length) {
+    uint8_t crc = 0;
+    for (uint8_t i = 0; i < length; i++) {
+        crc ^= data[i];
+        for (uint8_t bit = 0; bit < 8; bit++) {
+            if (crc & 0x80) {
+                crc = (uint8_t)((crc << 1) ^ 0x31);
+            } else {
+                crc <<= 1;
+            }
+        }
+    }
+    return crc;
+}
+
+/** Reads and returns the temperature, validating the CRC-8 checksum.
+ * @return The measured temperature, or NaN if the read or CRC check failed.
  */
 float HTU21D::getTemperature() {
-    // Ignore the CRC byte
-    uint16_t t = 0;
-    if (1!=I2Cdev::readWord(devAddr, HTU21D_RA_TEMPERATURE, &t)){
+    // In hold-master mode the sensor returns 3 bytes: MSB, LSB and CRC-8.
+    uint8_t data[3] = {0};
+    if (3!=I2Cdev::readBytes(devAddr, HTU21D_RA_TEMPERATURE, 3, data)){
         return NAN;
     }
-    // clear the status bits (bit0 & bit1) and calculate the temperature 
+    // Verify the CRC-8 checksum over the two data bytes (before masking).
+    if (HTU21D_crc8(data, 2) != data[2]) {
+        return NAN;
+    }
+    uint16_t t = ((uint16_t)data[0] << 8) | data[1];
+    // clear the status bits (bit0 & bit1) and calculate the temperature
     // as per the formula in the datasheet
     return ((float)(t&0xFFFC))*175.72/65536.0-46.85;
 }
 
-/** Reads and returns the humidity, ignores the CRC field
- * @return The measured humidity, or NaN if the operation failed.
+/** Reads and returns the humidity, validating the CRC-8 checksum.
+ * @return The measured humidity, or NaN if the read or CRC check failed.
  */
 float HTU21D::getHumidity() {
-    // Ignore the CRC byte
-    uint16_t t = 0;
-    if (1!=I2Cdev::readWord(devAddr, HTU21D_RA_HUMIDITY, &t)){
+    // In hold-master mode the sensor returns 3 bytes: MSB, LSB and CRC-8.
+    uint8_t data[3] = {0};
+    if (3!=I2Cdev::readBytes(devAddr, HTU21D_RA_HUMIDITY, 3, data)){
         return NAN;
     }
-    // clear the status bits (bit0 & bit1) and calculate the humidity 
+    // Verify the CRC-8 checksum over the two data bytes (before masking).
+    if (HTU21D_crc8(data, 2) != data[2]) {
+        return NAN;
+    }
+    uint16_t t = ((uint16_t)data[0] << 8) | data[1];
+    // clear the status bits (bit0 & bit1) and calculate the humidity
     // as per the formula in the datasheet
     return ((float)(t&0xFFFC))*125.0/65536.0-6.0;
 }
