@@ -16,7 +16,8 @@
 
 template<typename T, std::size_t MaxSize>
 struct Stack_Vector {
-  constexpr static auto aligned_size = sizeof(T) + (sizeof(T) & std::alignment_of_v<T>) > 0 ? std::alignment_of_v<T> : 0;
+  constexpr static auto aligned_size
+      = (sizeof(T) + std::alignment_of_v<T> - 1) / std::alignment_of_v<T> * std::alignment_of_v<T>;
 
   alignas(std::alignment_of_v<T>) char data[aligned_size * MaxSize];
 
