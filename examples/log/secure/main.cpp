@@ -26,11 +26,11 @@ template <>
 inline auto logging::config<secure_t> = logging::fmt::config{get_file_output()};
 
 // set up our own secure logging macros that use the secure path
-#define SECURE_LOG_WITH_LEVEL(LEVEL, ...)                                      \
+#define SECURE_LOG_WITH_LEVEL(LEVEL, MSG, ...)                                 \
     logging::log<stdx::extend_env_t<cib_log_env_t, logging::get_level, LEVEL,  \
                                     logging::get_flavor,                       \
                                     stdx::type_identity<secure_t>{}>>(         \
-        __FILE__, __LINE__, STDX_CT_FORMAT(__VA_ARGS__))
+        __FILE__, __LINE__, stdx::ct_format<MSG>(__VA_ARGS__))
 
 #define SECURE_INFO(...)                                                       \
     SECURE_LOG_WITH_LEVEL(logging::level::INFO __VA_OPT__(, ) __VA_ARGS__)

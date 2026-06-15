@@ -74,13 +74,15 @@ template <stdx::ct_string Msg> constexpr auto cx_log_wrap(int, auto &&...args) {
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage)
 
-#define CIB_LOG(...)                                                           \
-    logging::log<cib_log_env_t>(__FILE__, __LINE__, STDX_CT_FORMAT(__VA_ARGS__))
+#define CIB_LOG(MSG, ...)                                                      \
+    logging::log<cib_log_env_t>(__FILE__, __LINE__,                            \
+                                stdx::ct_format<MSG>(__VA_ARGS__))
 
-#define CIB_LOG_WITH_LEVEL(LEVEL, ...)                                         \
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage)
+#define CIB_LOG_WITH_LEVEL(LEVEL, MSG, ...)                                    \
     logging::log<                                                              \
         stdx::extend_env_t<cib_log_env_t, logging::get_level, LEVEL>>(         \
-        __FILE__, __LINE__, STDX_CT_FORMAT(__VA_ARGS__))
+        __FILE__, __LINE__, stdx::ct_format<MSG>(__VA_ARGS__))
 
 #define CIB_TRACE(...)                                                         \
     CIB_LOG_WITH_LEVEL(logging::level::TRACE __VA_OPT__(, ) __VA_ARGS__)

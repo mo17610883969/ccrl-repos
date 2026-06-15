@@ -67,6 +67,25 @@ TEST_CASE("fmt logger can deal with runtime enum values", "[fmt_logger]") {
     CHECK(buffer.substr(buffer.size() - std::size("Hello 0")) == "Hello 0\n");
 }
 
+TEST_CASE("fmt logger handles multiple format arguments", "[fmt_logger]") {
+    buffer.clear();
+    auto x = 42;
+    auto y = std::string_view{"world"};
+    CIB_INFO("Hello {} {}", x, y);
+    CAPTURE(buffer);
+    CHECK(buffer.find("Hello 42 world") != std::string::npos);
+}
+
+TEST_CASE("fmt logger handles three format arguments", "[fmt_logger]") {
+    buffer.clear();
+    auto a = 1;
+    auto b = 2;
+    auto c = 3;
+    CIB_TRACE("{} + {} = {}", a, b, c);
+    CAPTURE(buffer);
+    CHECK(buffer.find("1 + 2 = 3") != std::string::npos);
+}
+
 TEST_CASE("fmt logger can deal with formattable runtime enum values",
           "[fmt_logger]") {
     buffer.clear();
