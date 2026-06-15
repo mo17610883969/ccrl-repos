@@ -8,6 +8,7 @@ add_tests(
     or
     predicate
     simplify_and
+    simplify_constant
     simplify_custom
     simplify_not
     simplify_or
