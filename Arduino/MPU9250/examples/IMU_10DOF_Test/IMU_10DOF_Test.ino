@@ -269,13 +269,33 @@ void getGyro_Data(void)
 
 void getCompass_Data(void)
 {
-    I2C_M.writeByte(MPU9150_RA_MAG_ADDRESS, 0x0A, 0x01); //enable the magnetometer
+    // Enable I2C bypass on MPU-9250 to access AK8963 magnetometer directly
+    // Only modify the BYPASS_EN bit, preserve other INT_PIN_CFG settings
+    accelgyro.setI2CBypassEnabled(true);
+    delay(2);
+
+    // Set AK8963 to single measurement mode
+    I2C_M.writeByte(AK8963_ADDRESS, AK8963_RA_CNTL1, AK8963_MODE_SINGLE);
     delay(10);
-    I2C_M.readBytes(MPU9150_RA_MAG_ADDRESS, MPU9150_RA_MAG_XOUT_L, 6, buffer_m);
+
+    // Wait for data ready
+    uint8_t st1;
+    I2C_M.readByte(AK8963_ADDRESS, AK8963_RA_ST1, &st1);
+    while (!(st1 & 0x01)) {
+        delay(1);
+        I2C_M.readByte(AK8963_ADDRESS, AK8963_RA_ST1, &st1);
+    }
+
+    // Read magnetometer data (HXL through HZH)
+    I2C_M.readBytes(AK8963_ADDRESS, AK8963_RA_HXL, 6, buffer_m);
 
     mx = ((int16_t)(buffer_m[1]) << 8) | buffer_m[0] ;
     my = ((int16_t)(buffer_m[3]) << 8) | buffer_m[2] ;
     mz = ((int16_t)(buffer_m[5]) << 8) | buffer_m[4] ;
+
+    // Read ST2 to complete the read cycle
+    uint8_t st2;
+    I2C_M.readByte(AK8963_ADDRESS, AK8963_RA_ST2, &st2);
 
     Mxyz[0] = (double) mx * 1200 / 4096;
     Mxyz[1] = (double) my * 1200 / 4096;

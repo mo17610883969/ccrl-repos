@@ -1,5 +1,6 @@
 // I2Cdev library collection - MPU9250 I2C device class
-// Based on InvenSense MPU-9250 register map document rev. 2.0, 5/19/2011 (RM-MPU-6000A-00)
+// Based on InvenSense MPU-9250 register map document rev. 1.0 (RM-MPU-9250A-00)
+// and MPU-9250 Product Specification (PS-MPU-9250A-01)
 // 8/24/2011 by Jeff Rowberg <jeff@rowberg.net>
 // Updates should (hopefully) always be available at https://github.com/jrowberg/i2cdevlib
 //
@@ -328,250 +329,123 @@ uint8_t MPU9250::getFullScaleAccelRange() {
 void MPU9250::setFullScaleAccelRange(uint8_t range) {
     I2Cdev::writeBits(devAddr, MPU9250_RA_ACCEL_CONFIG, MPU9250_ACONFIG_AFS_SEL_BIT, MPU9250_ACONFIG_AFS_SEL_LENGTH, range);
 }
-/** Get the high-pass filter configuration.
- * The DHPF is a filter module in the path leading to motion detectors (Free
- * Fall, Motion threshold, and Zero Motion). The high pass filter output is not
- * available to the data registers (see Figure in Section 8 of the MPU-6000/
- * MPU-9250 Product Specification document).
- *
- * The high pass filter has three modes:
- *
+// ACCEL_CONFIG2 register (0x1D) - MPU-9250 specific
+// Note: MPU-9250 does not have DHPF in ACCEL_CONFIG (0x1C).
+// Accelerometer filtering is handled by ACCEL_CONFIG2 instead.
+
+/** Get accelerometer FCHOICE_B (bypass DLPF) setting.
+ * When set to 1, the accelerometer DLPF is bypassed (bandwidth = 1.13kHz).
+ * @return Current ACCEL_FCHOICE_B value
+ * @see MPU9250_RA_ACCEL_CONFIG2
+ * @see MPU9250_ACONFIG2_ACCEL_FCHOICE_BIT
+ */
+bool MPU9250::getAccelFChoiceB() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_ACCEL_CONFIG2, MPU9250_ACONFIG2_ACCEL_FCHOICE_BIT, buffer);
+    return buffer[0];
+}
+/** Set accelerometer FCHOICE_B (bypass DLPF) setting.
+ * @param enabled New ACCEL_FCHOICE_B value
+ * @see getAccelFChoiceB()
+ * @see MPU9250_RA_ACCEL_CONFIG2
+ */
+void MPU9250::setAccelFChoiceB(bool enabled) {
+    I2Cdev::writeBit(devAddr, MPU9250_RA_ACCEL_CONFIG2, MPU9250_ACONFIG2_ACCEL_FCHOICE_BIT, enabled);
+}
+/** Get accelerometer DLPF mode.
  * <pre>
- *    Reset: The filter output settles to zero within one sample. This
- *           effectively disables the high pass filter. This mode may be toggled
- *           to quickly settle the filter.
- *
- *    On:    The high pass filter will pass signals above the cut off frequency.
- *
- *    Hold:  When triggered, the filter holds the present sample. The filter
- *           output will be the difference between the input sample and the held
- *           sample.
+ * A_DLPF_CFG | Bandwidth | Delay   | Sample Rate
+ * -----------+-----------+---------+-------------
+ * 0          | 460Hz     | 1.94ms  | 1kHz
+ * 1          | 184Hz     | 5.80ms  | 1kHz
+ * 2          | 92Hz      | 7.80ms  | 1kHz
+ * 3          | 41Hz      | 11.80ms | 1kHz
+ * 4          | 20Hz      | 19.80ms | 1kHz
+ * 5          | 10Hz      | 35.70ms | 1kHz
+ * 6          | 5Hz       | 66.96ms | 1kHz
+ * 7          | 460Hz     | 1.94ms  | 1kHz
  * </pre>
- *
+ * @return Current accelerometer DLPF mode
+ * @see MPU9250_RA_ACCEL_CONFIG2
+ * @see MPU9250_ACONFIG2_A_DLPF_CFG_BIT
+ * @see MPU9250_ACONFIG2_A_DLPF_CFG_LENGTH
+ */
+uint8_t MPU9250::getAccelDLPFMode() {
+    I2Cdev::readBits(devAddr, MPU9250_RA_ACCEL_CONFIG2, MPU9250_ACONFIG2_A_DLPF_CFG_BIT, MPU9250_ACONFIG2_A_DLPF_CFG_LENGTH, buffer);
+    return buffer[0];
+}
+/** Set accelerometer DLPF mode.
+ * @param mode New accelerometer DLPF mode
+ * @see getAccelDLPFMode()
+ * @see MPU9250_RA_ACCEL_CONFIG2
+ */
+void MPU9250::setAccelDLPFMode(uint8_t mode) {
+    I2Cdev::writeBits(devAddr, MPU9250_RA_ACCEL_CONFIG2, MPU9250_ACONFIG2_A_DLPF_CFG_BIT, MPU9250_ACONFIG2_A_DLPF_CFG_LENGTH, mode);
+}
+
+// LP_ACCEL_ODR register (0x1E) - MPU-9250 specific
+// Note: MPU-9250 does not have FF_THR (0x1D) or FF_DUR (0x1E) from MPU-6050.
+// Register 0x1D is ACCEL_CONFIG2 (handled above), 0x1E is LP_ACCEL_ODR.
+
+/** Get Low Power Accelerometer Output Data Rate.
+ * In low power accelerometer mode, this register sets the output data rate.
  * <pre>
- * ACCEL_HPF | Filter Mode | Cut-off Frequency
- * ----------+-------------+------------------
- * 0         | Reset       | None
- * 1         | On          | 5Hz
- * 2         | On          | 2.5Hz
- * 3         | On          | 1.25Hz
- * 4         | On          | 0.63Hz
- * 7         | Hold        | None
+ * LPOSC_CLKSEL | ODR (Hz)
+ * -------------+---------
+ * 0            | 0.24
+ * 1            | 0.49
+ * 2            | 0.98
+ * 3            | 1.95
+ * 4            | 3.91
+ * 5            | 7.81
+ * 6            | 15.63
+ * 7            | 31.25
+ * 8            | 62.50
+ * 9            | 125
+ * 10           | 250
+ * 11           | 500
  * </pre>
- *
- * @return Current high-pass filter configuration
- * @see MPU9250_DHPF_RESET
- * @see MPU9250_RA_ACCEL_CONFIG
+ * @return Current LP accel ODR setting
+ * @see MPU9250_RA_LP_ACCEL_ODR
  */
-uint8_t MPU9250::getDHPFMode() {
-    I2Cdev::readBits(devAddr, MPU9250_RA_ACCEL_CONFIG, MPU9250_ACONFIG_ACCEL_HPF_BIT, MPU9250_ACONFIG_ACCEL_HPF_LENGTH, buffer);
+uint8_t MPU9250::getLPAccelODR() {
+    I2Cdev::readByte(devAddr, MPU9250_RA_LP_ACCEL_ODR, buffer);
     return buffer[0];
 }
-/** Set the high-pass filter configuration.
- * @param bandwidth New high-pass filter configuration
- * @see setDHPFMode()
- * @see MPU9250_DHPF_RESET
- * @see MPU9250_RA_ACCEL_CONFIG
+/** Set Low Power Accelerometer Output Data Rate.
+ * @param rate New LP accel ODR setting
+ * @see getLPAccelODR()
+ * @see MPU9250_RA_LP_ACCEL_ODR
  */
-void MPU9250::setDHPFMode(uint8_t bandwidth) {
-    I2Cdev::writeBits(devAddr, MPU9250_RA_ACCEL_CONFIG, MPU9250_ACONFIG_ACCEL_HPF_BIT, MPU9250_ACONFIG_ACCEL_HPF_LENGTH, bandwidth);
+void MPU9250::setLPAccelODR(uint8_t rate) {
+    I2Cdev::writeByte(devAddr, MPU9250_RA_LP_ACCEL_ODR, rate);
 }
 
-// FF_THR register
+// WOM_THR register (0x1F) - MPU-9250 Wake-on-Motion Threshold
+// Note: MPU-9250 does not have MOT_THR (0x1F), MOT_DUR (0x20),
+// ZRMOT_THR (0x21), or ZRMOT_DUR (0x22) from MPU-6050.
+// MPU-9250 uses WOM_THR at 0x1F for wake-on-motion threshold instead.
+// Registers 0x20-0x22 are reserved in MPU-9250.
 
-/** Get free-fall event acceleration threshold.
- * This register configures the detection threshold for Free Fall event
- * detection. The unit of FF_THR is 1LSB = 2mg. Free Fall is detected when the
- * absolute value of the accelerometer measurements for the three axes are each
- * less than the detection threshold. This condition increments the Free Fall
- * duration counter (Register 30). The Free Fall interrupt is triggered when the
- * Free Fall duration counter reaches the time specified in FF_DUR.
+/** Get Wake-on-Motion threshold.
+ * This register configures the detection threshold for Wake-on-Motion interrupt
+ * generation. The unit of WOM_THR is 1LSB = 4mg. Wake-on-Motion is detected when
+ * the absolute value of any of the accelerometer measurements exceeds this
+ * threshold.
  *
- * For more details on the Free Fall detection interrupt, see Section 8.2 of the
- * MPU-6000/MPU-9250 Product Specification document as well as Registers 56 and
- * 58 of this document.
- *
- * @return Current free-fall acceleration threshold value (LSB = 2mg)
- * @see MPU9250_RA_FF_THR
+ * @return Current wake-on-motion threshold value (LSB = 4mg)
+ * @see MPU9250_RA_WOM_THR
  */
-uint8_t MPU9250::getFreefallDetectionThreshold() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_FF_THR, buffer);
+uint8_t MPU9250::getWakeOnMotionThreshold() {
+    I2Cdev::readByte(devAddr, MPU9250_RA_WOM_THR, buffer);
     return buffer[0];
 }
-/** Get free-fall event acceleration threshold.
- * @param threshold New free-fall acceleration threshold value (LSB = 2mg)
- * @see getFreefallDetectionThreshold()
- * @see MPU9250_RA_FF_THR
+/** Set Wake-on-Motion threshold.
+ * @param threshold New wake-on-motion threshold value (LSB = 4mg)
+ * @see getWakeOnMotionThreshold()
+ * @see MPU9250_RA_WOM_THR
  */
-void MPU9250::setFreefallDetectionThreshold(uint8_t threshold) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_FF_THR, threshold);
-}
-
-// FF_DUR register
-
-/** Get free-fall event duration threshold.
- * This register configures the duration counter threshold for Free Fall event
- * detection. The duration counter ticks at 1kHz, therefore FF_DUR has a unit
- * of 1 LSB = 1 ms.
- *
- * The Free Fall duration counter increments while the absolute value of the
- * accelerometer measurements are each less than the detection threshold
- * (Register 29). The Free Fall interrupt is triggered when the Free Fall
- * duration counter reaches the time specified in this register.
- *
- * For more details on the Free Fall detection interrupt, see Section 8.2 of
- * the MPU-6000/MPU-9250 Product Specification document as well as Registers 56
- * and 58 of this document.
- *
- * @return Current free-fall duration threshold value (LSB = 1ms)
- * @see MPU9250_RA_FF_DUR
- */
-uint8_t MPU9250::getFreefallDetectionDuration() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_FF_DUR, buffer);
-    return buffer[0];
-}
-/** Get free-fall event duration threshold.
- * @param duration New free-fall duration threshold value (LSB = 1ms)
- * @see getFreefallDetectionDuration()
- * @see MPU9250_RA_FF_DUR
- */
-void MPU9250::setFreefallDetectionDuration(uint8_t duration) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_FF_DUR, duration);
-}
-
-// MOT_THR register
-
-/** Get motion detection event acceleration threshold.
- * This register configures the detection threshold for Motion interrupt
- * generation. The unit of MOT_THR is 1LSB = 2mg. Motion is detected when the
- * absolute value of any of the accelerometer measurements exceeds this Motion
- * detection threshold. This condition increments the Motion detection duration
- * counter (Register 32). The Motion detection interrupt is triggered when the
- * Motion Detection counter reaches the time count specified in MOT_DUR
- * (Register 32).
- *
- * The Motion interrupt will indicate the axis and polarity of detected motion
- * in MOT_DETECT_STATUS (Register 97).
- *
- * For more details on the Motion detection interrupt, see Section 8.3 of the
- * MPU-6000/MPU-9250 Product Specification document as well as Registers 56 and
- * 58 of this document.
- *
- * @return Current motion detection acceleration threshold value (LSB = 2mg)
- * @see MPU9250_RA_MOT_THR
- */
-uint8_t MPU9250::getMotionDetectionThreshold() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_MOT_THR, buffer);
-    return buffer[0];
-}
-/** Set free-fall event acceleration threshold.
- * @param threshold New motion detection acceleration threshold value (LSB = 2mg)
- * @see getMotionDetectionThreshold()
- * @see MPU9250_RA_MOT_THR
- */
-void MPU9250::setMotionDetectionThreshold(uint8_t threshold) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_MOT_THR, threshold);
-}
-
-// MOT_DUR register
-
-/** Get motion detection event duration threshold.
- * This register configures the duration counter threshold for Motion interrupt
- * generation. The duration counter ticks at 1 kHz, therefore MOT_DUR has a unit
- * of 1LSB = 1ms. The Motion detection duration counter increments when the
- * absolute value of any of the accelerometer measurements exceeds the Motion
- * detection threshold (Register 31). The Motion detection interrupt is
- * triggered when the Motion detection counter reaches the time count specified
- * in this register.
- *
- * For more details on the Motion detection interrupt, see Section 8.3 of the
- * MPU-6000/MPU-9250 Product Specification document.
- *
- * @return Current motion detection duration threshold value (LSB = 1ms)
- * @see MPU9250_RA_MOT_DUR
- */
-uint8_t MPU9250::getMotionDetectionDuration() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_MOT_DUR, buffer);
-    return buffer[0];
-}
-/** Set motion detection event duration threshold.
- * @param duration New motion detection duration threshold value (LSB = 1ms)
- * @see getMotionDetectionDuration()
- * @see MPU9250_RA_MOT_DUR
- */
-void MPU9250::setMotionDetectionDuration(uint8_t duration) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_MOT_DUR, duration);
-}
-
-// ZRMOT_THR register
-
-/** Get zero motion detection event acceleration threshold.
- * This register configures the detection threshold for Zero Motion interrupt
- * generation. The unit of ZRMOT_THR is 1LSB = 2mg. Zero Motion is detected when
- * the absolute value of the accelerometer measurements for the 3 axes are each
- * less than the detection threshold. This condition increments the Zero Motion
- * duration counter (Register 34). The Zero Motion interrupt is triggered when
- * the Zero Motion duration counter reaches the time count specified in
- * ZRMOT_DUR (Register 34).
- *
- * Unlike Free Fall or Motion detection, Zero Motion detection triggers an
- * interrupt both when Zero Motion is first detected and when Zero Motion is no
- * longer detected.
- *
- * When a zero motion event is detected, a Zero Motion Status will be indicated
- * in the MOT_DETECT_STATUS register (Register 97). When a motion-to-zero-motion
- * condition is detected, the status bit is set to 1. When a zero-motion-to-
- * motion condition is detected, the status bit is set to 0.
- *
- * For more details on the Zero Motion detection interrupt, see Section 8.4 of
- * the MPU-6000/MPU-9250 Product Specification document as well as Registers 56
- * and 58 of this document.
- *
- * @return Current zero motion detection acceleration threshold value (LSB = 2mg)
- * @see MPU9250_RA_ZRMOT_THR
- */
-uint8_t MPU9250::getZeroMotionDetectionThreshold() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_ZRMOT_THR, buffer);
-    return buffer[0];
-}
-/** Set zero motion detection event acceleration threshold.
- * @param threshold New zero motion detection acceleration threshold value (LSB = 2mg)
- * @see getZeroMotionDetectionThreshold()
- * @see MPU9250_RA_ZRMOT_THR
- */
-void MPU9250::setZeroMotionDetectionThreshold(uint8_t threshold) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_ZRMOT_THR, threshold);
-}
-
-// ZRMOT_DUR register
-
-/** Get zero motion detection event duration threshold.
- * This register configures the duration counter threshold for Zero Motion
- * interrupt generation. The duration counter ticks at 16 Hz, therefore
- * ZRMOT_DUR has a unit of 1 LSB = 64 ms. The Zero Motion duration counter
- * increments while the absolute value of the accelerometer measurements are
- * each less than the detection threshold (Register 33). The Zero Motion
- * interrupt is triggered when the Zero Motion duration counter reaches the time
- * count specified in this register.
- *
- * For more details on the Zero Motion detection interrupt, see Section 8.4 of
- * the MPU-6000/MPU-9250 Product Specification document, as well as Registers 56
- * and 58 of this document.
- *
- * @return Current zero motion detection duration threshold value (LSB = 64ms)
- * @see MPU9250_RA_ZRMOT_DUR
- */
-uint8_t MPU9250::getZeroMotionDetectionDuration() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_ZRMOT_DUR, buffer);
-    return buffer[0];
-}
-/** Set zero motion detection event duration threshold.
- * @param duration New zero motion detection duration threshold value (LSB = 1ms)
- * @see getZeroMotionDetectionDuration()
- * @see MPU9250_RA_ZRMOT_DUR
- */
-void MPU9250::setZeroMotionDetectionDuration(uint8_t duration) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_ZRMOT_DUR, duration);
+void MPU9250::setWakeOnMotionThreshold(uint8_t threshold) {
+    I2Cdev::writeByte(devAddr, MPU9250_RA_WOM_THR, threshold);
 }
 
 // FIFO_EN register
@@ -1482,7 +1356,6 @@ void MPU9250::setClockOutputEnabled(bool enabled) {
  * set 0 for disabled, 1 for enabled.
  * @return Current interrupt enabled status
  * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_FF_BIT
  **/
 uint8_t MPU9250::getIntEnabled() {
     I2Cdev::readByte(devAddr, MPU9250_RA_INT_ENABLE, buffer);
@@ -1492,69 +1365,32 @@ uint8_t MPU9250::getIntEnabled() {
  * Full register byte for all interrupts, for quick reading. Each bit should be
  * set 0 for disabled, 1 for enabled.
  * @param enabled New interrupt enabled status
- * @see getIntFreefallEnabled()
+ * @see getIntEnabled()
  * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_FF_BIT
  **/
 void MPU9250::setIntEnabled(uint8_t enabled) {
     I2Cdev::writeByte(devAddr, MPU9250_RA_INT_ENABLE, enabled);
 }
-/** Get Free Fall interrupt enabled status.
+/** Get Wake-on-Motion interrupt enabled status.
+ * MPU-9250 replaces FF/MOT/ZMOT interrupts from MPU-6050 with a single
+ * Wake-on-Motion (WOM) interrupt at bit 7 of INT_ENABLE.
  * Will be set 0 for disabled, 1 for enabled.
- * @return Current interrupt enabled status
+ * @return Current WOM interrupt enabled status
  * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_FF_BIT
+ * @see MPU9250_INTERRUPT_WOM_BIT
  **/
-bool MPU9250::getIntFreefallEnabled() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_FF_BIT, buffer);
+bool MPU9250::getIntWakeOnMotionEnabled() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_WOM_BIT, buffer);
     return buffer[0];
 }
-/** Set Free Fall interrupt enabled status.
- * @param enabled New interrupt enabled status
- * @see getIntFreefallEnabled()
+/** Set Wake-on-Motion interrupt enabled status.
+ * @param enabled New WOM interrupt enabled status
+ * @see getIntWakeOnMotionEnabled()
  * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_FF_BIT
+ * @see MPU9250_INTERRUPT_WOM_BIT
  **/
-void MPU9250::setIntFreefallEnabled(bool enabled) {
-    I2Cdev::writeBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_FF_BIT, enabled);
-}
-/** Get Motion Detection interrupt enabled status.
- * Will be set 0 for disabled, 1 for enabled.
- * @return Current interrupt enabled status
- * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_MOT_BIT
- **/
-bool MPU9250::getIntMotionEnabled() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_MOT_BIT, buffer);
-    return buffer[0];
-}
-/** Set Motion Detection interrupt enabled status.
- * @param enabled New interrupt enabled status
- * @see getIntMotionEnabled()
- * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_MOT_BIT
- **/
-void MPU9250::setIntMotionEnabled(bool enabled) {
-    I2Cdev::writeBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_MOT_BIT, enabled);
-}
-/** Get Zero Motion Detection interrupt enabled status.
- * Will be set 0 for disabled, 1 for enabled.
- * @return Current interrupt enabled status
- * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_ZMOT_BIT
- **/
-bool MPU9250::getIntZeroMotionEnabled() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_ZMOT_BIT, buffer);
-    return buffer[0];
-}
-/** Set Zero Motion Detection interrupt enabled status.
- * @param enabled New interrupt enabled status
- * @see getIntZeroMotionEnabled()
- * @see MPU9250_RA_INT_ENABLE
- * @see MPU9250_INTERRUPT_ZMOT_BIT
- **/
-void MPU9250::setIntZeroMotionEnabled(bool enabled) {
-    I2Cdev::writeBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_ZMOT_BIT, enabled);
+void MPU9250::setIntWakeOnMotionEnabled(bool enabled) {
+    I2Cdev::writeBit(devAddr, MPU9250_RA_INT_ENABLE, MPU9250_INTERRUPT_WOM_BIT, enabled);
 }
 /** Get FIFO Buffer Overflow interrupt enabled status.
  * Will be set 0 for disabled, 1 for enabled.
@@ -1629,37 +1465,17 @@ uint8_t MPU9250::getIntStatus() {
     I2Cdev::readByte(devAddr, MPU9250_RA_INT_STATUS, buffer);
     return buffer[0];
 }
-/** Get Free Fall interrupt status.
- * This bit automatically sets to 1 when a Free Fall interrupt has been
- * generated. The bit clears to 0 after the register has been read.
- * @return Current interrupt status
+/** Get Wake-on-Motion interrupt status.
+ * MPU-9250 replaces FF/MOT/ZMOT status bits from MPU-6050 with a single
+ * Wake-on-Motion (WOM) status bit at bit 7 of INT_STATUS.
+ * This bit automatically sets to 1 when a WOM interrupt has been generated.
+ * The bit clears to 0 after the register has been read.
+ * @return Current WOM interrupt status
  * @see MPU9250_RA_INT_STATUS
- * @see MPU9250_INTERRUPT_FF_BIT
+ * @see MPU9250_INTERRUPT_WOM_BIT
  */
-bool MPU9250::getIntFreefallStatus() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_INT_STATUS, MPU9250_INTERRUPT_FF_BIT, buffer);
-    return buffer[0];
-}
-/** Get Motion Detection interrupt status.
- * This bit automatically sets to 1 when a Motion Detection interrupt has been
- * generated. The bit clears to 0 after the register has been read.
- * @return Current interrupt status
- * @see MPU9250_RA_INT_STATUS
- * @see MPU9250_INTERRUPT_MOT_BIT
- */
-bool MPU9250::getIntMotionStatus() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_INT_STATUS, MPU9250_INTERRUPT_MOT_BIT, buffer);
-    return buffer[0];
-}
-/** Get Zero Motion Detection interrupt status.
- * This bit automatically sets to 1 when a Zero Motion Detection interrupt has
- * been generated. The bit clears to 0 after the register has been read.
- * @return Current interrupt status
- * @see MPU9250_RA_INT_STATUS
- * @see MPU9250_INTERRUPT_ZMOT_BIT
- */
-bool MPU9250::getIntZeroMotionStatus() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_INT_STATUS, MPU9250_INTERRUPT_ZMOT_BIT, buffer);
+bool MPU9250::getIntWakeOnMotionStatus() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_INT_STATUS, MPU9250_INTERRUPT_WOM_BIT, buffer);
     return buffer[0];
 }
 /** Get FIFO Buffer Overflow interrupt status.
@@ -1716,19 +1532,38 @@ bool MPU9250::getIntDataReadyStatus() {
  * @see MPU9250_RA_ACCEL_XOUT_H
  */
 void MPU9250::getMotion9(int16_t* ax, int16_t* ay, int16_t* az, int16_t* gx, int16_t* gy, int16_t* gz, int16_t* mx, int16_t* my, int16_t* mz) {
-    
+
 	//get accel and gyro
 	getMotion6(ax, ay, az, gx, gy, gz);
-	
-	//read mag
-	I2Cdev::writeByte(devAddr, MPU9250_RA_INT_PIN_CFG, 0x02); //set i2c bypass enable pin to true to access magnetometer
+
+	//read AK8963 magnetometer via I2C bypass mode
+	//Step 1: Enable I2C bypass on MPU-9250 to access AK8963 directly
+	//Only modify the BYPASS_EN bit (bit 1), preserve other INT_PIN_CFG settings
+	I2Cdev::writeBit(devAddr, MPU9250_RA_INT_PIN_CFG, MPU9250_INTCFG_I2C_BYPASS_EN_BIT, true);
 	delay(10);
-	I2Cdev::writeByte(MPU9150_RA_MAG_ADDRESS, 0x0A, 0x01); //enable the magnetometer
+
+	//Step 2: Set AK8963 to single measurement mode (0x01 in CNTL1 register)
+	I2Cdev::writeByte(AK8963_ADDRESS, AK8963_RA_CNTL1, AK8963_MODE_SINGLE);
 	delay(10);
-	I2Cdev::readBytes(MPU9150_RA_MAG_ADDRESS, MPU9150_RA_MAG_XOUT_L, 6, buffer);
+
+	//Step 3: Wait for data ready (ST1 register DRDY bit)
+	uint8_t st1;
+	I2Cdev::readByte(AK8963_ADDRESS, AK8963_RA_ST1, &st1);
+	while (!(st1 & 0x01)) {
+		delay(1);
+		I2Cdev::readByte(AK8963_ADDRESS, AK8963_RA_ST1, &st1);
+	}
+
+	//Step 4: Read 6 bytes of magnetometer data (HXL through HZH)
+	//AK8963 data is little-endian (LSB first)
+	I2Cdev::readBytes(AK8963_ADDRESS, AK8963_RA_HXL, 6, buffer);
 	*mx = (((int16_t)buffer[1]) << 8) | buffer[0];
     *my = (((int16_t)buffer[3]) << 8) | buffer[2];
-    *mz = (((int16_t)buffer[5]) << 8) | buffer[4];		
+    *mz = (((int16_t)buffer[5]) << 8) | buffer[4];
+
+	//Step 5: Read ST2 register to complete the read cycle and release data latch
+	uint8_t st2;
+	I2Cdev::readByte(AK8963_ADDRESS, AK8963_RA_ST2, &st2);
 }
 /** Get raw 6-axis motion sensor readings (accel/gyro).
  * Retrieves all currently available motion sensor values.
@@ -1999,70 +1834,46 @@ uint32_t MPU9250::getExternalSensorDWord(int position) {
     return (((uint32_t)buffer[0]) << 24) | (((uint32_t)buffer[1]) << 16) | (((uint16_t)buffer[2]) << 8) | buffer[3];
 }
 
-// MOT_DETECT_STATUS register
+// ACCEL_INTEL_CTRL register (0x61) - MPU-9250 specific
+// Note: MPU-9250 does not have MOT_DETECT_STATUS at 0x61 like MPU-6050.
+// Motion detection status is reported through INT_STATUS (0x3A) WOM bit.
+// Register 0x61 in MPU-9250 is ACCEL_INTEL_CTRL.
 
-/** Get X-axis negative motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_XNEG_BIT
+/** Get accelerometer intelligence (wake-on-motion) enabled status.
+ * @return Current ACCEL_INTEL_EN value
+ * @see MPU9250_RA_ACCEL_INTEL_CTRL
+ * @see MPU9250_ACCEL_INTEL_EN_BIT
  */
-bool MPU9250::getXNegMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_XNEG_BIT, buffer);
+bool MPU9250::getAccelIntelEnabled() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_ACCEL_INTEL_CTRL, MPU9250_ACCEL_INTEL_EN_BIT, buffer);
     return buffer[0];
 }
-/** Get X-axis positive motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_XPOS_BIT
+/** Set accelerometer intelligence (wake-on-motion) enabled status.
+ * @param enabled New ACCEL_INTEL_EN value
+ * @see getAccelIntelEnabled()
+ * @see MPU9250_RA_ACCEL_INTEL_CTRL
  */
-bool MPU9250::getXPosMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_XPOS_BIT, buffer);
+void MPU9250::setAccelIntelEnabled(bool enabled) {
+    I2Cdev::writeBit(devAddr, MPU9250_RA_ACCEL_INTEL_CTRL, MPU9250_ACCEL_INTEL_EN_BIT, enabled);
+}
+/** Get accelerometer intelligence mode.
+ * When 0, compares current sample with the previous sample.
+ * When 1, compares current sample with the first sample when the chip was powered on.
+ * @return Current ACCEL_INTEL_MODE value
+ * @see MPU9250_RA_ACCEL_INTEL_CTRL
+ * @see MPU9250_ACCEL_INTEL_MODE_BIT
+ */
+bool MPU9250::getAccelIntelMode() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_ACCEL_INTEL_CTRL, MPU9250_ACCEL_INTEL_MODE_BIT, buffer);
     return buffer[0];
 }
-/** Get Y-axis negative motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_YNEG_BIT
+/** Set accelerometer intelligence mode.
+ * @param mode New ACCEL_INTEL_MODE value
+ * @see getAccelIntelMode()
+ * @see MPU9250_RA_ACCEL_INTEL_CTRL
  */
-bool MPU9250::getYNegMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_YNEG_BIT, buffer);
-    return buffer[0];
-}
-/** Get Y-axis positive motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_YPOS_BIT
- */
-bool MPU9250::getYPosMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_YPOS_BIT, buffer);
-    return buffer[0];
-}
-/** Get Z-axis negative motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_ZNEG_BIT
- */
-bool MPU9250::getZNegMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_ZNEG_BIT, buffer);
-    return buffer[0];
-}
-/** Get Z-axis positive motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_ZPOS_BIT
- */
-bool MPU9250::getZPosMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_ZPOS_BIT, buffer);
-    return buffer[0];
-}
-/** Get zero motion detection interrupt status.
- * @return Motion detection status
- * @see MPU9250_RA_MOT_DETECT_STATUS
- * @see MPU9250_MOTION_MOT_ZRMOT_BIT
- */
-bool MPU9250::getZeroMotionDetected() {
-    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_STATUS, MPU9250_MOTION_MOT_ZRMOT_BIT, buffer);
-    return buffer[0];
+void MPU9250::setAccelIntelMode(bool mode) {
+    I2Cdev::writeBit(devAddr, MPU9250_RA_ACCEL_INTEL_CTRL, MPU9250_ACCEL_INTEL_MODE_BIT, mode);
 }
 
 // I2C_SLV*_DO register
@@ -2167,109 +1978,45 @@ void MPU9250::resetTemperaturePath() {
     I2Cdev::writeBit(devAddr, MPU9250_RA_SIGNAL_PATH_RESET, MPU9250_PATHRESET_TEMP_RESET_BIT, true);
 }
 
-// MOT_DETECT_CTRL register
+// MOT_DETECT_CTRL register (0x69) - MPU-9250 has different bits than MPU-6050
+// Note: MPU-9250 does not have ACCEL_ON_DELAY, FF_COUNT, MOT_COUNT fields.
+// MPU-9250 MOT_DETECT_CTRL has ACCEL_INTEL_EN and ACCEL_INTEL_MODE instead.
 
-/** Get accelerometer power-on delay.
- * The accelerometer data path provides samples to the sensor registers, Motion
- * detection, Zero Motion detection, and Free Fall detection modules. The
- * signal path contains filters which must be flushed on wake-up with new
- * samples before the detection modules begin operations. The default wake-up
- * delay, of 4ms can be lengthened by up to 3ms. This additional delay is
- * specified in ACCEL_ON_DELAY in units of 1 LSB = 1 ms. The user may select
- * any value above zero unless instructed otherwise by InvenSense. Please refer
- * to Section 8 of the MPU-6000/MPU-9250 Product Specification document for
- * further information regarding the detection modules.
- * @return Current accelerometer power-on delay
+/** Get accelerometer intelligence enable bit from MOT_DETECT_CTRL.
+ * @return Current ACCEL_INTEL_EN value
  * @see MPU9250_RA_MOT_DETECT_CTRL
- * @see MPU9250_DETECT_ACCEL_ON_DELAY_BIT
+ * @see MPU9250_DETECT_ACCEL_INTEL_EN_BIT
  */
-uint8_t MPU9250::getAccelerometerPowerOnDelay() {
-    I2Cdev::readBits(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_ACCEL_ON_DELAY_BIT, MPU9250_DETECT_ACCEL_ON_DELAY_LENGTH, buffer);
+bool MPU9250::getAccelIntelEn() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_ACCEL_INTEL_EN_BIT, buffer);
     return buffer[0];
 }
-/** Set accelerometer power-on delay.
- * @param delay New accelerometer power-on delay (0-3)
- * @see getAccelerometerPowerOnDelay()
+/** Set accelerometer intelligence enable bit in MOT_DETECT_CTRL.
+ * @param enabled New ACCEL_INTEL_EN value
+ * @see getAccelIntelEn()
  * @see MPU9250_RA_MOT_DETECT_CTRL
- * @see MPU9250_DETECT_ACCEL_ON_DELAY_BIT
  */
-void MPU9250::setAccelerometerPowerOnDelay(uint8_t delay) {
-    I2Cdev::writeBits(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_ACCEL_ON_DELAY_BIT, MPU9250_DETECT_ACCEL_ON_DELAY_LENGTH, delay);
+void MPU9250::setAccelIntelEn(bool enabled) {
+    I2Cdev::writeBit(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_ACCEL_INTEL_EN_BIT, enabled);
 }
-/** Get Free Fall detection counter decrement configuration.
- * Detection is registered by the Free Fall detection module after accelerometer
- * measurements meet their respective threshold conditions over a specified
- * number of samples. When the threshold conditions are met, the corresponding
- * detection counter increments by 1. The user may control the rate at which the
- * detection counter decrements when the threshold condition is not met by
- * configuring FF_COUNT. The decrement rate can be set according to the
- * following table:
- *
- * <pre>
- * FF_COUNT | Counter Decrement
- * ---------+------------------
- * 0        | Reset
- * 1        | 1
- * 2        | 2
- * 3        | 4
- * </pre>
- *
- * When FF_COUNT is configured to 0 (reset), any non-qualifying sample will
- * reset the counter to 0. For further information on Free Fall detection,
- * please refer to Registers 29 to 32.
- *
- * @return Current decrement configuration
+/** Get accelerometer intelligence mode bit from MOT_DETECT_CTRL.
+ * 0 = Compare current sample with previous sample.
+ * 1 = Compare current sample with first sample at power-on.
+ * @return Current ACCEL_INTEL_MODE value
  * @see MPU9250_RA_MOT_DETECT_CTRL
- * @see MPU9250_DETECT_FF_COUNT_BIT
+ * @see MPU9250_DETECT_ACCEL_INTEL_MODE_BIT
  */
-uint8_t MPU9250::getFreefallDetectionCounterDecrement() {
-    I2Cdev::readBits(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_FF_COUNT_BIT, MPU9250_DETECT_FF_COUNT_LENGTH, buffer);
+bool MPU9250::getAccelIntelModeCtrl() {
+    I2Cdev::readBit(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_ACCEL_INTEL_MODE_BIT, buffer);
     return buffer[0];
 }
-/** Set Free Fall detection counter decrement configuration.
- * @param decrement New decrement configuration value
- * @see getFreefallDetectionCounterDecrement()
+/** Set accelerometer intelligence mode bit in MOT_DETECT_CTRL.
+ * @param mode New ACCEL_INTEL_MODE value
+ * @see getAccelIntelModeCtrl()
  * @see MPU9250_RA_MOT_DETECT_CTRL
- * @see MPU9250_DETECT_FF_COUNT_BIT
  */
-void MPU9250::setFreefallDetectionCounterDecrement(uint8_t decrement) {
-    I2Cdev::writeBits(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_FF_COUNT_BIT, MPU9250_DETECT_FF_COUNT_LENGTH, decrement);
-}
-/** Get Motion detection counter decrement configuration.
- * Detection is registered by the Motion detection module after accelerometer
- * measurements meet their respective threshold conditions over a specified
- * number of samples. When the threshold conditions are met, the corresponding
- * detection counter increments by 1. The user may control the rate at which the
- * detection counter decrements when the threshold condition is not met by
- * configuring MOT_COUNT. The decrement rate can be set according to the
- * following table:
- *
- * <pre>
- * MOT_COUNT | Counter Decrement
- * ----------+------------------
- * 0         | Reset
- * 1         | 1
- * 2         | 2
- * 3         | 4
- * </pre>
- *
- * When MOT_COUNT is configured to 0 (reset), any non-qualifying sample will
- * reset the counter to 0. For further information on Motion detection,
- * please refer to Registers 29 to 32.
- *
- */
-uint8_t MPU9250::getMotionDetectionCounterDecrement() {
-    I2Cdev::readBits(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_MOT_COUNT_BIT, MPU9250_DETECT_MOT_COUNT_LENGTH, buffer);
-    return buffer[0];
-}
-/** Set Motion detection counter decrement configuration.
- * @param decrement New decrement configuration value
- * @see getMotionDetectionCounterDecrement()
- * @see MPU9250_RA_MOT_DETECT_CTRL
- * @see MPU9250_DETECT_MOT_COUNT_BIT
- */
-void MPU9250::setMotionDetectionCounterDecrement(uint8_t decrement) {
-    I2Cdev::writeBits(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_MOT_COUNT_BIT, MPU9250_DETECT_MOT_COUNT_LENGTH, decrement);
+void MPU9250::setAccelIntelModeCtrl(bool mode) {
+    I2Cdev::writeBit(devAddr, MPU9250_RA_MOT_DETECT_CTRL, MPU9250_DETECT_ACCEL_INTEL_MODE_BIT, mode);
 }
 
 // USER_CTRL register
@@ -2699,18 +2446,13 @@ void MPU9250::setFIFOByte(uint8_t data) {
 // WHO_AM_I register
 
 /** Get Device ID.
- * This register is used to verify the identity of the device (0b110100, 0x34).
- * @return Device ID (6 bits only! should be 0x34)
+ * This register is used to verify the identity of the device (0x71 for MPU-9250).
+ * @return Device ID (should be 0x71 for MPU-9250)
  * @see MPU9250_RA_WHO_AM_I
  * @see MPU9250_WHO_AM_I_BIT
  * @see MPU9250_WHO_AM_I_LENGTH
  */
 uint8_t MPU9250::getDeviceID() {
-//	#define MPU9250_RA_WHO_AM_I         0x75
-// 	#define MPU9250_WHO_AM_I_BIT        6
-//	#define MPU9250_WHO_AM_I_LENGTH     8
-//    I2Cdev::readBits(devAddr, MPU9250_RA_WHO_AM_I, MPU9250_WHO_AM_I_BIT, MPU9250_WHO_AM_I_LENGTH, buffer);
-//    return buffer[0];
     I2Cdev::readByte(devAddr, MPU9250_RA_WHO_AM_I, buffer);
     return buffer[0];
 }
@@ -2766,35 +2508,8 @@ void MPU9250::setZGyroOffset(int8_t offset) {
     I2Cdev::writeBits(devAddr, MPU9250_RA_ZG_OFFS_TC, MPU9250_TC_OFFSET_BIT, MPU9250_TC_OFFSET_LENGTH, offset);
 }
 
-// X_FINE_GAIN register
-
-int8_t MPU9250::getXFineGain() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_X_FINE_GAIN, buffer);
-    return buffer[0];
-}
-void MPU9250::setXFineGain(int8_t gain) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_X_FINE_GAIN, gain);
-}
-
-// Y_FINE_GAIN register
-
-int8_t MPU9250::getYFineGain() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_Y_FINE_GAIN, buffer);
-    return buffer[0];
-}
-void MPU9250::setYFineGain(int8_t gain) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_Y_FINE_GAIN, gain);
-}
-
-// Z_FINE_GAIN register
-
-int8_t MPU9250::getZFineGain() {
-    I2Cdev::readByte(devAddr, MPU9250_RA_Z_FINE_GAIN, buffer);
-    return buffer[0];
-}
-void MPU9250::setZFineGain(int8_t gain) {
-    I2Cdev::writeByte(devAddr, MPU9250_RA_Z_FINE_GAIN, gain);
-}
+// Note: X/Y/Z_FINE_GAIN registers (0x03-0x05) do not exist in MPU-9250.
+// These registers are only present in MPU-6050.
 
 // XA_OFFS_* registers
 

@@ -1,5 +1,6 @@
 // I2Cdev library collection - MPU9250 I2C device class
-// Based on InvenSense MPU-9250 register map document rev. 2.0, 5/19/2011 (RM-MPU-6000A-00)
+// Based on InvenSense MPU-9250 register map document rev. 1.0 (RM-MPU-9250A-00)
+// and MPU-9250 Product Specification (PS-MPU-9250A-01)
 // 10/3/2011 by Jeff Rowberg <jeff@rowberg.net>
 // Updates should (hopefully) always be available at https://github.com/jrowberg/i2cdevlib
 //
@@ -40,14 +41,36 @@ THE SOFTWARE.
 #include "I2Cdev.h"
 #include <avr/pgmspace.h>
 
-//Magnetometer Registers
-#define MPU9150_RA_MAG_ADDRESS		0x0C
-#define MPU9150_RA_MAG_XOUT_L		0x03
-#define MPU9150_RA_MAG_XOUT_H		0x04
-#define MPU9150_RA_MAG_YOUT_L		0x05
-#define MPU9150_RA_MAG_YOUT_H		0x06
-#define MPU9150_RA_MAG_ZOUT_L		0x07
-#define MPU9150_RA_MAG_ZOUT_H		0x08
+//Magnetometer Registers (AK8963 inside MPU-9250)
+#define AK8963_ADDRESS               0x0C
+#define AK8963_RA_WIA                0x00  // WHO_AM_I (should return 0x48)
+#define AK8963_RA_INFO               0x01
+#define AK8963_RA_ST1                0x02  // Status 1 (data ready bit)
+#define AK8963_RA_HXL                0x03  // Magnetometer X low byte
+#define AK8963_RA_HXH                0x04  // Magnetometer X high byte
+#define AK8963_RA_HYL                0x05  // Magnetometer Y low byte
+#define AK8963_RA_HYH                0x06  // Magnetometer Y high byte
+#define AK8963_RA_HZL                0x07  // Magnetometer Z low byte
+#define AK8963_RA_HZH                0x08  // Magnetometer Z high byte
+#define AK8963_RA_ST2                0x09  // Status 2 (data overflow/error)
+#define AK8963_RA_CNTL1              0x0A  // Control 1 (mode/power)
+#define AK8963_RA_CNTL2              0x0B  // Control 2 (reset)
+#define AK8963_RA_ASTC               0x0C  // Self-test control
+#define AK8963_RA_ASAX               0x10  // Sensitivity Adjustment X (fuse ROM)
+#define AK8963_RA_ASAY               0x11  // Sensitivity Adjustment Y (fuse ROM)
+#define AK8963_RA_ASAZ               0x12  // Sensitivity Adjustment Z (fuse ROM)
+
+#define AK8963_MODE_POWERDOWN        0x00
+#define AK8963_MODE_SINGLE           0x01
+#define AK8963_MODE_CONTINUOUS_8HZ   0x12
+#define AK8963_MODE_CONTINUOUS_100HZ 0x16
+#define AK8963_MODE_FUSEROM          0x0F
+#define AK8963_MODE_SELFTEST         0x08
+
+#define AK8963_ST1_DRDY_BIT          0   // Data ready bit in ST1
+#define AK8963_CNTL1_MODE_BIT        3
+#define AK8963_CNTL1_MODE_LENGTH     4
+#define AK8963_CNTL1_16BIT_BIT       4   // Output bit setting (14 or 16 bit)
 
 #define MPU9250_ADDRESS_AD0_LOW     0x68 // address pin low (GND), default for InvenSense evaluation board
 #define MPU9250_ADDRESS_AD0_HIGH    0x69 // address pin high (VCC)
@@ -56,9 +79,7 @@ THE SOFTWARE.
 #define MPU9250_RA_XG_OFFS_TC       0x00 //[7] PWR_MODE, [6:1] XG_OFFS_TC, [0] OTP_BNK_VLD
 #define MPU9250_RA_YG_OFFS_TC       0x01 //[7] PWR_MODE, [6:1] YG_OFFS_TC, [0] OTP_BNK_VLD
 #define MPU9250_RA_ZG_OFFS_TC       0x02 //[7] PWR_MODE, [6:1] ZG_OFFS_TC, [0] OTP_BNK_VLD
-#define MPU9250_RA_X_FINE_GAIN      0x03 //[7:0] X_FINE_GAIN
-#define MPU9250_RA_Y_FINE_GAIN      0x04 //[7:0] Y_FINE_GAIN
-#define MPU9250_RA_Z_FINE_GAIN      0x05 //[7:0] Z_FINE_GAIN
+// 0x03-0x05 are reserved in MPU-9250 (X/Y/Z_FINE_GAIN only exist in MPU-6050)
 
 #define MPU9250_RA_XA_OFFS_H        0x77 //[15:0] XA_OFFS
 #define MPU9250_RA_XA_OFFS_L_TC     0x78
@@ -85,12 +106,10 @@ THE SOFTWARE.
 #define MPU9250_RA_CONFIG           0x1A
 #define MPU9250_RA_GYRO_CONFIG      0x1B
 #define MPU9250_RA_ACCEL_CONFIG     0x1C
-#define MPU9250_RA_FF_THR           0x1D
-#define MPU9250_RA_FF_DUR           0x1E
-#define MPU9250_RA_MOT_THR          0x1F
-#define MPU9250_RA_MOT_DUR          0x20
-#define MPU9250_RA_ZRMOT_THR        0x21
-#define MPU9250_RA_ZRMOT_DUR        0x22
+#define MPU9250_RA_ACCEL_CONFIG2    0x1D // MPU-9250: accel DLPF (was FF_THR in MPU-6050)
+#define MPU9250_RA_LP_ACCEL_ODR     0x1E // MPU-9250: low power accel ODR (was FF_DUR in MPU-6050)
+#define MPU9250_RA_WOM_THR          0x1F // MPU-9250: wake-on-motion threshold (was MOT_THR in MPU-6050)
+// 0x20, 0x21, 0x22 are reserved in MPU-9250 (MOT_DUR, ZRMOT_THR, ZRMOT_DUR only exist in MPU-6050)
 #define MPU9250_RA_FIFO_EN          0x23
 #define MPU9250_RA_I2C_MST_CTRL     0x24
 #define MPU9250_RA_I2C_SLV0_ADDR    0x25
@@ -153,7 +172,7 @@ THE SOFTWARE.
 #define MPU9250_RA_EXT_SENS_DATA_21 0x5E
 #define MPU9250_RA_EXT_SENS_DATA_22 0x5F
 #define MPU9250_RA_EXT_SENS_DATA_23 0x60
-#define MPU9250_RA_MOT_DETECT_STATUS    0x61
+#define MPU9250_RA_ACCEL_INTEL_CTRL 0x61 // MPU-9250: accel intelligence control (was MOT_DETECT_STATUS in MPU-6050)
 #define MPU9250_RA_I2C_SLV0_DO      0x63
 #define MPU9250_RA_I2C_SLV1_DO      0x64
 #define MPU9250_RA_I2C_SLV2_DO      0x65
@@ -212,25 +231,27 @@ THE SOFTWARE.
 #define MPU9250_GYRO_FS_1000        0x02
 #define MPU9250_GYRO_FS_2000        0x03
 
+// Note: MPU-9250 ACCEL_CONFIG (0x1C) does NOT have ACCEL_HPF/DHPF bits.
+// The DLPF for the accelerometer is in ACCEL_CONFIG2 (0x1D).
+// The following ACONFIG bits apply only to 0x1C:
 #define MPU9250_ACONFIG_XA_ST_BIT           7
 #define MPU9250_ACONFIG_YA_ST_BIT           6
 #define MPU9250_ACONFIG_ZA_ST_BIT           5
 #define MPU9250_ACONFIG_AFS_SEL_BIT         4
 #define MPU9250_ACONFIG_AFS_SEL_LENGTH      2
-#define MPU9250_ACONFIG_ACCEL_HPF_BIT       2
-#define MPU9250_ACONFIG_ACCEL_HPF_LENGTH    3
+
+// ACCEL_CONFIG2 (0x1D) bit definitions - MPU-9250 specific
+#define MPU9250_ACONFIG2_ACCEL_FCHOICE_BIT  3
+#define MPU9250_ACONFIG2_A_DLPF_CFG_BIT     2
+#define MPU9250_ACONFIG2_A_DLPF_CFG_LENGTH  3
 
 #define MPU9250_ACCEL_FS_2          0x00
 #define MPU9250_ACCEL_FS_4          0x01
 #define MPU9250_ACCEL_FS_8          0x02
 #define MPU9250_ACCEL_FS_16         0x03
 
-#define MPU9250_DHPF_RESET          0x00
-#define MPU9250_DHPF_5              0x01
-#define MPU9250_DHPF_2P5            0x02
-#define MPU9250_DHPF_1P25           0x03
-#define MPU9250_DHPF_0P63           0x04
-#define MPU9250_DHPF_HOLD           0x07
+// Note: MPU-9250 does not have DHPF (Digital High Pass Filter) in ACCEL_CONFIG.
+// Accelerometer filtering is handled by ACCEL_CONFIG2 (0x1D) A_DLPF_CFG instead.
 
 #define MPU9250_TEMP_FIFO_EN_BIT    7
 #define MPU9250_XG_FIFO_EN_BIT      6
@@ -314,9 +335,9 @@ THE SOFTWARE.
 #define MPU9250_INTCLEAR_STATUSREAD 0x00
 #define MPU9250_INTCLEAR_ANYREAD    0x01
 
-#define MPU9250_INTERRUPT_FF_BIT            7
-#define MPU9250_INTERRUPT_MOT_BIT           6
-#define MPU9250_INTERRUPT_ZMOT_BIT          5
+// INT_ENABLE (0x38) and INT_STATUS (0x3A) bit definitions for MPU-9250
+// MPU-9250: bit 7 = WOM_INT, bits 6-5 are reserved (no separate MOT/ZMOT interrupts)
+#define MPU9250_INTERRUPT_WOM_BIT           7  // Wake-on-Motion interrupt (replaces FF_INT from MPU-6050)
 #define MPU9250_INTERRUPT_FIFO_OFLOW_BIT    4
 #define MPU9250_INTERRUPT_I2C_MST_INT_BIT   3
 #define MPU9250_INTERRUPT_PLL_RDY_INT_BIT   2
@@ -332,13 +353,10 @@ THE SOFTWARE.
 #define MPU9250_DMPINT_1_BIT            1
 #define MPU9250_DMPINT_0_BIT            0
 
-#define MPU9250_MOTION_MOT_XNEG_BIT     7
-#define MPU9250_MOTION_MOT_XPOS_BIT     6
-#define MPU9250_MOTION_MOT_YNEG_BIT     5
-#define MPU9250_MOTION_MOT_YPOS_BIT     4
-#define MPU9250_MOTION_MOT_ZNEG_BIT     3
-#define MPU9250_MOTION_MOT_ZPOS_BIT     2
-#define MPU9250_MOTION_MOT_ZRMOT_BIT    0
+// ACCEL_INTEL_CTRL register (0x61) bit definitions for MPU-9250
+// (MOT_DETECT_STATUS at 0x61 only exists in MPU-6050, not MPU-9250)
+#define MPU9250_ACCEL_INTEL_EN_BIT      7
+#define MPU9250_ACCEL_INTEL_MODE_BIT    6
 
 #define MPU9250_DELAYCTRL_DELAY_ES_SHADOW_BIT   7
 #define MPU9250_DELAYCTRL_I2C_SLV4_DLY_EN_BIT   4
@@ -351,17 +369,14 @@ THE SOFTWARE.
 #define MPU9250_PATHRESET_ACCEL_RESET_BIT   1
 #define MPU9250_PATHRESET_TEMP_RESET_BIT    0
 
-#define MPU9250_DETECT_ACCEL_ON_DELAY_BIT       5
-#define MPU9250_DETECT_ACCEL_ON_DELAY_LENGTH    2
-#define MPU9250_DETECT_FF_COUNT_BIT             3
-#define MPU9250_DETECT_FF_COUNT_LENGTH          2
-#define MPU9250_DETECT_MOT_COUNT_BIT            1
-#define MPU9250_DETECT_MOT_COUNT_LENGTH         2
+// MOT_DETECT_CTRL register (0x69) - MPU-9250 has different bit layout than MPU-6050
+// MPU-6050: ACCEL_ON_DELAY[6:5], FF_COUNT[4:3], MOT_COUNT[2:1]
+// MPU-9250: ACCEL_INTEL_EN[7], ACCEL_INTEL_MODE[6]
+#define MPU9250_DETECT_ACCEL_INTEL_EN_BIT       7
+#define MPU9250_DETECT_ACCEL_INTEL_MODE_BIT     6
 
-#define MPU9250_DETECT_DECREMENT_RESET  0x0
-#define MPU9250_DETECT_DECREMENT_1      0x1
-#define MPU9250_DETECT_DECREMENT_2      0x2
-#define MPU9250_DETECT_DECREMENT_4      0x3
+// Note: MPU-9250 MOT_DETECT_CTRL (0x69) does not have FF_COUNT/MOT_COUNT fields.
+// DETECT_DECREMENT values from MPU-6050 do not apply.
 
 #define MPU9250_USERCTRL_DMP_EN_BIT             7
 #define MPU9250_USERCTRL_FIFO_EN_BIT            6
@@ -406,7 +421,7 @@ THE SOFTWARE.
 #define MPU9250_BANKSEL_MEM_SEL_BIT         4
 #define MPU9250_BANKSEL_MEM_SEL_LENGTH      5
 
-#define MPU9250_WHO_AM_I_BIT        8
+#define MPU9250_WHO_AM_I_BIT        7
 #define MPU9250_WHO_AM_I_LENGTH     8
 
 #define MPU9250_DMP_MEMORY_BANKS        8
@@ -450,32 +465,24 @@ class MPU9250 {
         void setAccelZSelfTest(bool enabled);
         uint8_t getFullScaleAccelRange();
         void setFullScaleAccelRange(uint8_t range);
-        uint8_t getDHPFMode();
-        void setDHPFMode(uint8_t mode);
 
-        // FF_THR register
-        uint8_t getFreefallDetectionThreshold();
-        void setFreefallDetectionThreshold(uint8_t threshold);
+        // ACCEL_CONFIG2 register (0x1D) - MPU-9250 specific
+        bool getAccelFChoiceB();
+        void setAccelFChoiceB(bool enabled);
+        uint8_t getAccelDLPFMode();
+        void setAccelDLPFMode(uint8_t mode);
 
-        // FF_DUR register
-        uint8_t getFreefallDetectionDuration();
-        void setFreefallDetectionDuration(uint8_t duration);
+        // LP_ACCEL_ODR register (0x1E) - MPU-9250 specific
+        uint8_t getLPAccelODR();
+        void setLPAccelODR(uint8_t rate);
 
-        // MOT_THR register
-        uint8_t getMotionDetectionThreshold();
-        void setMotionDetectionThreshold(uint8_t threshold);
+        // WOM_THR register (0x1F) - MPU-9250 wake-on-motion threshold
+        uint8_t getWakeOnMotionThreshold();
+        void setWakeOnMotionThreshold(uint8_t threshold);
 
-        // MOT_DUR register
-        uint8_t getMotionDetectionDuration();
-        void setMotionDetectionDuration(uint8_t duration);
-
-        // ZRMOT_THR register
-        uint8_t getZeroMotionDetectionThreshold();
-        void setZeroMotionDetectionThreshold(uint8_t threshold);
-
-        // ZRMOT_DUR register
-        uint8_t getZeroMotionDetectionDuration();
-        void setZeroMotionDetectionDuration(uint8_t duration);
+        // Note: MPU-9250 does not have FF_THR, FF_DUR, MOT_DUR, ZRMOT_THR, ZRMOT_DUR
+        // registers that exist in MPU-6050. Motion detection uses WOM_THR and
+        // ACCEL_INTEL_CTRL instead.
 
         // FIFO_EN register
         bool getTempFIFOEnabled();
@@ -570,12 +577,8 @@ class MPU9250 {
         // INT_ENABLE register
         uint8_t getIntEnabled();
         void setIntEnabled(uint8_t enabled);
-        bool getIntFreefallEnabled();
-        void setIntFreefallEnabled(bool enabled);
-        bool getIntMotionEnabled();
-        void setIntMotionEnabled(bool enabled);
-        bool getIntZeroMotionEnabled();
-        void setIntZeroMotionEnabled(bool enabled);
+        bool getIntWakeOnMotionEnabled();
+        void setIntWakeOnMotionEnabled(bool enabled);
         bool getIntFIFOBufferOverflowEnabled();
         void setIntFIFOBufferOverflowEnabled(bool enabled);
         bool getIntI2CMasterEnabled();
@@ -585,9 +588,7 @@ class MPU9250 {
 
         // INT_STATUS register
         uint8_t getIntStatus();
-        bool getIntFreefallStatus();
-        bool getIntMotionStatus();
-        bool getIntZeroMotionStatus();
+        bool getIntWakeOnMotionStatus();
         bool getIntFIFOBufferOverflowStatus();
         bool getIntI2CMasterStatus();
         bool getIntDataReadyStatus();
@@ -614,14 +615,11 @@ class MPU9250 {
         uint16_t getExternalSensorWord(int position);
         uint32_t getExternalSensorDWord(int position);
 
-        // MOT_DETECT_STATUS register
-        bool getXNegMotionDetected();
-        bool getXPosMotionDetected();
-        bool getYNegMotionDetected();
-        bool getYPosMotionDetected();
-        bool getZNegMotionDetected();
-        bool getZPosMotionDetected();
-        bool getZeroMotionDetected();
+        // ACCEL_INTEL_CTRL register (0x61) - MPU-9250 specific
+        bool getAccelIntelEnabled();
+        void setAccelIntelEnabled(bool enabled);
+        bool getAccelIntelMode();
+        void setAccelIntelMode(bool mode);
 
         // I2C_SLV*_DO register
         void setSlaveOutputByte(uint8_t num, uint8_t data);
@@ -637,13 +635,11 @@ class MPU9250 {
         void resetAccelerometerPath();
         void resetTemperaturePath();
 
-        // MOT_DETECT_CTRL register
-        uint8_t getAccelerometerPowerOnDelay();
-        void setAccelerometerPowerOnDelay(uint8_t delay);
-        uint8_t getFreefallDetectionCounterDecrement();
-        void setFreefallDetectionCounterDecrement(uint8_t decrement);
-        uint8_t getMotionDetectionCounterDecrement();
-        void setMotionDetectionCounterDecrement(uint8_t decrement);
+        // MOT_DETECT_CTRL register (0x69) - MPU-9250 has different bits than MPU-6050
+        bool getAccelIntelEn();
+        void setAccelIntelEn(bool enabled);
+        bool getAccelIntelModeCtrl();
+        void setAccelIntelModeCtrl(bool mode);
 
         // USER_CTRL register
         bool getFIFOEnabled();
@@ -709,18 +705,6 @@ class MPU9250 {
         // ZG_OFFS_TC register
         int8_t getZGyroOffset();
         void setZGyroOffset(int8_t offset);
-
-        // X_FINE_GAIN register
-        int8_t getXFineGain();
-        void setXFineGain(int8_t gain);
-
-        // Y_FINE_GAIN register
-        int8_t getYFineGain();
-        void setYFineGain(int8_t gain);
-
-        // Z_FINE_GAIN register
-        int8_t getZFineGain();
-        void setZFineGain(int8_t gain);
 
         // XA_OFFS_* registers
         int16_t getXAccelOffset();
