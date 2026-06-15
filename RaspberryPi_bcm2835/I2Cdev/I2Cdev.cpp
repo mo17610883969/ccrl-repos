@@ -49,10 +49,6 @@ void I2Cdev::enable(bool isEnabled) {
   }
 }
 
-char sendBuf[256];
-char recvBuf[256];
-
-
 
 /** Read a single bit from an 8-bit device register.
  * @param devAddr I2C slave device address
@@ -63,9 +59,10 @@ char recvBuf[256];
  */
 int8_t I2Cdev::readBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t *data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, 1);
-  *data = recvBuf[1] & (1 << bitNum);
+  uint8_t tx = regAddr;
+  uint8_t rx = 0;
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, &rx, 1);
+  *data = rx & (1 << bitNum);
   return response == BCM2835_I2C_REASON_OK ;
 }
 
@@ -84,14 +81,14 @@ int8_t I2Cdev::readBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint
   //    010   masked
   //   -> 010 shifted
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, 1);
-  uint8_t b = (uint8_t) recvBuf[0];
+  uint8_t tx = regAddr;
+  uint8_t rx = 0;
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, &rx, 1);
   if (response == BCM2835_I2C_REASON_OK) {
     uint8_t mask = ((1 << length) - 1) << (bitStart - length + 1);
-    b &= mask;
-    b >>= (bitStart - length + 1);
-    *data = b;
+    rx &= mask;
+    rx >>= (bitStart - length + 1);
+    *data = rx;
   }
   return response == BCM2835_I2C_REASON_OK;
 }
@@ -104,9 +101,10 @@ int8_t I2Cdev::readBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint
  */
 int8_t I2Cdev::readByte(uint8_t devAddr, uint8_t regAddr, uint8_t *data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, 1);
-  data[0] = (uint8_t) recvBuf[0];
+  uint8_t tx = regAddr;
+  uint8_t rx = 0;
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, &rx, 1);
+  data[0] = rx;
   return response == BCM2835_I2C_REASON_OK;
 }
 
@@ -119,12 +117,8 @@ int8_t I2Cdev::readByte(uint8_t devAddr, uint8_t regAddr, uint8_t *data) {
  */
 int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_t *data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, length);
-  int i ;
-  for (i = 0; i < length ; i++) {
-    data[i] = (uint8_t) recvBuf[i];
-  }
+  uint8_t tx = regAddr;
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, data, length);
   return response == BCM2835_I2C_REASON_OK;
 }
 
@@ -138,13 +132,13 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
 bool I2Cdev::writeBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
   //first reading registery value
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, 1 );
+  uint8_t tx = regAddr;
+  uint8_t rx = 0;
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, &rx, 1 );
   if ( response == BCM2835_I2C_REASON_OK ) {
-    uint8_t b = recvBuf[0] ;
-    b = (data != 0) ? (b | (1 << bitNum)) : (b & ~(1 << bitNum));
-    sendBuf[1] = b ;
-    response = bcm2835_i2c_write(sendBuf, 2);
+    uint8_t b = (data != 0) ? (rx | (1 << bitNum)) : (rx & ~(1 << bitNum));
+    uint8_t wbuf[2] = { regAddr, b };
+    response = bcm2835_i2c_write(wbuf, 2);
   }
   return response == BCM2835_I2C_REASON_OK;
 }
@@ -167,17 +161,17 @@ bool I2Cdev::writeBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint8
   // 10101011 masked | value
   bcm2835_i2c_setSlaveAddress(devAddr);
   //first reading registery value
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, 1 );
+  uint8_t tx = regAddr;
+  uint8_t rx = 0;
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, &rx, 1 );
   if ( response == BCM2835_I2C_REASON_OK ) {
-    uint8_t b = recvBuf[0];
     uint8_t mask = ((1 << length) - 1) << (bitStart - length + 1);
     data <<= (bitStart - length + 1); // shift data into correct position
     data &= mask; // zero all non-important bits in data
-    b &= ~(mask); // zero all important bits in existing byte
-    b |= data; // combine data with existing byte
-    sendBuf[1] = b ;
-    response = bcm2835_i2c_write(sendBuf, 2);
+    rx &= ~(mask); // zero all important bits in existing byte
+    rx |= data; // combine data with existing byte
+    uint8_t wbuf[2] = { regAddr, rx };
+    response = bcm2835_i2c_write(wbuf, 2);
     }
   return response == BCM2835_I2C_REASON_OK;
 }
@@ -190,9 +184,8 @@ bool I2Cdev::writeBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint8
  */
 bool I2Cdev::writeByte(uint8_t devAddr, uint8_t regAddr, uint8_t data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  sendBuf[1] = data;
-  uint8_t response = bcm2835_i2c_write(sendBuf, 2);
+  uint8_t wbuf[2] = { regAddr, data };
+  uint8_t response = bcm2835_i2c_write(wbuf, 2);
   return response == BCM2835_I2C_REASON_OK ;
 }
 
@@ -204,9 +197,10 @@ bool I2Cdev::writeByte(uint8_t devAddr, uint8_t regAddr, uint8_t data) {
  */
 int8_t I2Cdev::readWord(uint8_t devAddr, uint8_t regAddr, uint16_t *data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, 2 );
-  data[0] = (recvBuf[0] << 8) | recvBuf[1] ;
+  uint8_t tx = regAddr;
+  uint8_t rx[2] = {0};
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, rx, 2 );
+  data[0] = (rx[0] << 8) | rx[1] ;
   return  response == BCM2835_I2C_REASON_OK ;
 }
 
@@ -219,43 +213,44 @@ int8_t I2Cdev::readWord(uint8_t devAddr, uint8_t regAddr, uint16_t *data) {
  */
 int8_t I2Cdev::readWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint16_t *data) {
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  uint8_t response = bcm2835_i2c_write_read_rs(sendBuf, 1, recvBuf, length*2 );
+  uint8_t tx = regAddr;
+  uint8_t rx[length * 2];
+  uint8_t response = bcm2835_i2c_write_read_rs(&tx, 1, rx, length*2 );
   uint8_t i;
   for (i = 0; i < length; i++) {
-    data[i] = (recvBuf[i*2] << 8) | recvBuf[i*2+1] ;
+    data[i] = (rx[i*2] << 8) | rx[i*2+1] ;
   }
   return  response == BCM2835_I2C_REASON_OK ;
 }
 
 bool I2Cdev::writeWord(uint8_t devAddr, uint8_t regAddr, uint16_t data){
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
-  sendBuf[1] = (uint8_t) (data >> 8); //MSByte
-  sendBuf[2] = (uint8_t) (data >> 0); //LSByte
-  uint8_t response = bcm2835_i2c_write(sendBuf, 3);
+  uint8_t wbuf[3] = { regAddr, (uint8_t)(data >> 8), (uint8_t)(data >> 0) };
+  uint8_t response = bcm2835_i2c_write(wbuf, 3);
   return response == BCM2835_I2C_REASON_OK ;
 }
 
 bool I2Cdev::writeBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_t *data){
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
+  uint8_t wbuf[1 + length];
+  wbuf[0] = regAddr;
   uint8_t i;
   for (i = 0; i < length; i++) {
-    sendBuf[i+1] = data[i] ;
+    wbuf[i+1] = data[i] ;
   }
-  uint8_t response = bcm2835_i2c_write(sendBuf, 1+length);
+  uint8_t response = bcm2835_i2c_write(wbuf, 1+length);
   return response == BCM2835_I2C_REASON_OK ;
 }
 
 bool I2Cdev::writeWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint16_t *data){
   bcm2835_i2c_setSlaveAddress(devAddr);
-  sendBuf[0] = regAddr;
+  uint8_t wbuf[1 + 2 * length];
+  wbuf[0] = regAddr;
   uint8_t i;
   for (i = 0; i < length; i++) {
-    sendBuf[1+2*i] = (uint8_t) (data[i] >> 8); //MSByte
-    sendBuf[2+2*i] = (uint8_t) (data[i] >> 0); //LSByte
+    wbuf[1+2*i] = (uint8_t) (data[i] >> 8); //MSByte
+    wbuf[2+2*i] = (uint8_t) (data[i] >> 0); //LSByte
   }
-  uint8_t response = bcm2835_i2c_write(sendBuf, 1+2*length);
+  uint8_t response = bcm2835_i2c_write(wbuf, 1+2*length);
   return response == BCM2835_I2C_REASON_OK ;
 }
