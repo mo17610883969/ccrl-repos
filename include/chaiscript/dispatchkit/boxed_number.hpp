@@ -84,15 +84,19 @@ namespace chaiscript {
 #endif
     }
 
-    constexpr static Common_Types get_common_type(size_t t_size, bool t_signed) noexcept {
-      return (t_size == 1 && t_signed) ? (Common_Types::t_int8)
-          : (t_size == 1)              ? (Common_Types::t_uint8)
-          : (t_size == 2 && t_signed)  ? (Common_Types::t_int16)
-          : (t_size == 2)              ? (Common_Types::t_uint16)
-          : (t_size == 4 && t_signed)  ? (Common_Types::t_int32)
-          : (t_size == 4)              ? (Common_Types::t_uint32)
-          : (t_size == 8 && t_signed)  ? (Common_Types::t_int64)
-                                       : (Common_Types::t_uint64);
+    constexpr static Common_Types get_common_type(size_t t_size, bool t_signed, bool t_floating_point = false) noexcept {
+      return (t_floating_point && t_size == 4)  ? (Common_Types::t_float)
+          : (t_floating_point && t_size == 8)   ? (Common_Types::t_double)
+          : (t_floating_point)                  ? (Common_Types::t_long_double)
+          : (t_size == 1 && t_signed)           ? (Common_Types::t_int8)
+          : (t_size == 1)                       ? (Common_Types::t_uint8)
+          : (t_size == 2 && t_signed)           ? (Common_Types::t_int16)
+          : (t_size == 2)                       ? (Common_Types::t_uint16)
+          : (t_size == 4 && t_signed)           ? (Common_Types::t_int32)
+          : (t_size == 4)                       ? (Common_Types::t_uint32)
+          : (t_size == 8 && t_signed)           ? (Common_Types::t_int64)
+          : (t_size == 8)                       ? (Common_Types::t_uint64)
+                                                : (Common_Types::t_long_double);
     }
 
     static Common_Types get_common_type(const Boxed_Value &t_bv) {
