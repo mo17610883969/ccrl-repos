@@ -518,6 +518,14 @@ class JsonDeserializer {
       buffer_[n++] = c;
       c = current();
     }
+
+    // If the buffer is full but the input still contains number characters,
+    // the number is too long to be parsed correctly. Return an error instead
+    // of silently truncating the input (which could produce a wrong value,
+    // e.g. "0.000...0001" with 67 chars would be truncated to "0.0").
+    if (n == 63 && canBeInNumber(c))
+      return DeserializationError::InvalidInput;
+
     buffer_[n] = 0;
 
     auto number = parseNumber(buffer_);

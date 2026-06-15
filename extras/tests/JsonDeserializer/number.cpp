@@ -92,6 +92,44 @@ TEST_CASE("deserialize an integer") {
 #endif
   }
 
+  SECTION("Number too long") {
+    SECTION("67-char float is rejected (buffer overflow)") {
+      // "0." + 64 zeros + "1" = 67 characters, exceeds the 63-char buffer
+      DeserializationError err = deserializeJson(
+          doc,
+          "{\"value\":0.000000000000000000000000000000000000000000000000000000"
+          "0000000001}");
+      REQUIRE(err == DeserializationError::InvalidInput);
+    }
+
+    SECTION("63-char float is accepted (fits in buffer)") {
+      // "0." + 60 zeros + "1" = 63 characters, exactly fits the buffer
+      DeserializationError err = deserializeJson(
+          doc,
+          "{\"value\":0.000000000000000000000000000000000000000000000000000000"
+          "01}");
+      REQUIRE(err == DeserializationError::Ok);
+      REQUIRE(doc["value"].as<float>() > 0.0f);
+    }
+
+    SECTION("64-char float is rejected (one char over)") {
+      // "0." + 61 zeros + "1" = 64 characters, one over the limit
+      DeserializationError err = deserializeJson(
+          doc,
+          "{\"value\":0.0000000000000000000000000000000000000000000000000000000"
+          "01}");
+      REQUIRE(err == DeserializationError::InvalidInput);
+    }
+
+    SECTION("Very long integer is rejected") {
+      DeserializationError err = deserializeJson(
+          doc,
+          "1234567890123456789012345678901234567890123456789012345678901234"
+          "567890");
+      REQUIRE(err == DeserializationError::InvalidInput);
+    }
+  }
+
   SECTION("Floats") {
     SECTION("Double") {
       DeserializationError err = deserializeJson(doc, "-1.23e+4");
