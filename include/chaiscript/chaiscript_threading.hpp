@@ -119,12 +119,16 @@ namespace chaiscript::detail::threading {
   public:
     constexpr explicit Thread_Storage() noexcept {}
 
-    constexpr inline T *operator->() const noexcept { return &obj; }
+    constexpr inline const T *operator->() const noexcept { return &obj; }
 
-    constexpr inline T &operator*() const noexcept { return obj; }
+    constexpr inline const T &operator*() const noexcept { return obj; }
+
+    constexpr inline T *operator->() noexcept { return &obj; }
+
+    constexpr inline T &operator*() noexcept { return obj; }
 
   private:
-    mutable T obj;
+    T obj;
   };
 
 #endif
