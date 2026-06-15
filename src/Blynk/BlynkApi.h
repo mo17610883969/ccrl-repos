@@ -129,7 +129,7 @@ public:
      * @param len  Length of data
      */
     void virtualWriteBinary(int pin, const void* buff, size_t len) {
-        char mem[8];
+        char mem[BLYNK_MAX_SENDBYTES];
         BlynkParam cmd(mem, 0, sizeof(mem));
         cmd.add("vw");
         cmd.add(pin);
