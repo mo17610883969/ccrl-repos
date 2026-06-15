@@ -94,12 +94,20 @@ public:
             }
             stream->println();
         };
-        
+
         addCommand("help", help);
         addCommand("?", help);
 #endif
 
     }
+
+    ~BlynkConsole() {
+        freeAllHandlers();
+    }
+
+    // Non-copyable (owns heap-allocated handlers)
+    BlynkConsole(const BlynkConsole&) = delete;
+    BlynkConsole& operator=(const BlynkConsole&) = delete;
 
 #ifdef BLYNK_CONSOLE_USE_STREAM
     void print() {}
@@ -127,16 +135,19 @@ public:
 #endif
 
     void addCommand(const char* cmd, HandlerSimp h) {
+        removeCommand(cmd); // free old handler if replacing
         if (commandsQty >= BLYNK_CONSOLE_MAX_COMMANDS) return;
         commands[commandsQty++] = CmdHandler(cmd, new HandlerSimp(h));
     }
 
     void addCommand(const char* cmd, HandlerArgs h) {
+        removeCommand(cmd);
         if (commandsQty >= BLYNK_CONSOLE_MAX_COMMANDS) return;
         commands[commandsQty++] = CmdHandler(cmd, new HandlerArgs(h));
     }
 
     void addCommand(const char* cmd, HandlerParams h) {
+        removeCommand(cmd);
         if (commandsQty >= BLYNK_CONSOLE_MAX_COMMANDS) return;
         commands[commandsQty++] = CmdHandler(cmd, new HandlerParams(h));
     }
@@ -151,6 +162,21 @@ public:
 
     void addCommand(const char* cmd, BlynkConsole& h) {
         addCommand(cmd, &h);
+    }
+
+    bool removeCommand(const char* cmd) {
+        for (size_t i = 0; i < commandsQty; i++) {
+            if (!strncasecmp(cmd, commands[i].cmd, strlen(commands[i].cmd) + 1)) {
+                freeHandler(commands[i]);
+                // Shift remaining entries down to fill the gap
+                for (size_t j = i; j < commandsQty - 1; j++) {
+                    commands[j] = commands[j + 1];
+                }
+                commandsQty--;
+                return true;
+            }
+        }
+        return false;
     }
 
     ProcessResult process(char c) {
@@ -269,6 +295,23 @@ private:
     Stream* stream = nullptr;
     HandlerSimp help;
 #endif
+
+    void freeHandler(CmdHandler& handler) {
+        switch (handler.type) {
+        case SIMPLE:     delete handler.f_simp;   handler.f_simp   = nullptr; break;
+        case WITH_ARGS:  delete handler.f_args;   handler.f_args   = nullptr; break;
+        case WITH_PARAMS:delete handler.f_params; handler.f_params = nullptr; break;
+        case SUB_CONSOLE: /* not heap-allocated, do nothing */                 break;
+        }
+        handler.cmd = nullptr;
+    }
+
+    void freeAllHandlers() {
+        for (size_t i = 0; i < commandsQty; i++) {
+            freeHandler(commands[i]);
+        }
+        commandsQty = 0;
+    }
 
     void reset_buff() {
         memset(cmdBuff, 0, sizeof(cmdBuff));
