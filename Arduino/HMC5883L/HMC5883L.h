@@ -125,7 +125,7 @@ class HMC5883L {
         void setMode(uint8_t mode);
 
         // DATA* registers
-        void getHeading(int16_t *x, int16_t *y, int16_t *z);
+        bool getHeading(int16_t *x, int16_t *y, int16_t *z);
         int16_t getHeadingX();
         int16_t getHeadingY();
         int16_t getHeadingZ();

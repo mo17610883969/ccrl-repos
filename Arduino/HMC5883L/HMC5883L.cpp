@@ -33,6 +33,7 @@ THE SOFTWARE.
 */
 
 #include "HMC5883L.h"
+#include <stdint.h>
 
 /** Default constructor, uses default I2C address.
  * @see HMC5883L_DEFAULT_ADDRESS
@@ -265,45 +266,56 @@ void HMC5883L::setMode(uint8_t newMode) {
  * @param x 16-bit signed integer container for X-axis heading
  * @param y 16-bit signed integer container for Y-axis heading
  * @param z 16-bit signed integer container for Z-axis heading
+ * @return true if I2C read succeeded, false on failure (x/y/z set to 0)
  * @see HMC5883L_RA_DATAX_H
  */
-void HMC5883L::getHeading(int16_t *x, int16_t *y, int16_t *z) {
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+bool HMC5883L::getHeading(int16_t *x, int16_t *y, int16_t *z) {
+    int8_t bytesRead = I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (bytesRead != 6) {
+        *x = 0;
+        *y = 0;
+        *z = 0;
+        return false;
+    }
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     *x = (((int16_t)buffer[0]) << 8) | buffer[1];
     *y = (((int16_t)buffer[4]) << 8) | buffer[5];
     *z = (((int16_t)buffer[2]) << 8) | buffer[3];
+    return true;
 }
 /** Get X-axis heading measurement.
- * @return 16-bit signed integer with X-axis heading
+ * @return 16-bit signed integer with X-axis heading, or INT16_MIN on I2C read failure
  * @see HMC5883L_RA_DATAX_H
  */
 int16_t HMC5883L::getHeadingX() {
     // each axis read requires that ALL axis registers be read, even if only
     // one is used; this was not done ineffiently in the code by accident
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    int8_t bytesRead = I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (bytesRead != 6) return INT16_MIN;
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     return (((int16_t)buffer[0]) << 8) | buffer[1];
 }
 /** Get Y-axis heading measurement.
- * @return 16-bit signed integer with Y-axis heading
+ * @return 16-bit signed integer with Y-axis heading, or INT16_MIN on I2C read failure
  * @see HMC5883L_RA_DATAY_H
  */
 int16_t HMC5883L::getHeadingY() {
     // each axis read requires that ALL axis registers be read, even if only
     // one is used; this was not done ineffiently in the code by accident
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    int8_t bytesRead = I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (bytesRead != 6) return INT16_MIN;
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     return (((int16_t)buffer[4]) << 8) | buffer[5];
 }
 /** Get Z-axis heading measurement.
- * @return 16-bit signed integer with Z-axis heading
+ * @return 16-bit signed integer with Z-axis heading, or INT16_MIN on I2C read failure
  * @see HMC5883L_RA_DATAZ_H
  */
 int16_t HMC5883L::getHeadingZ() {
     // each axis read requires that ALL axis registers be read, even if only
     // one is used; this was not done ineffiently in the code by accident
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    int8_t bytesRead = I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (bytesRead != 6) return INT16_MIN;
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     return (((int16_t)buffer[2]) << 8) | buffer[3];
 }
