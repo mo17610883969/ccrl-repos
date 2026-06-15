@@ -105,14 +105,17 @@ struct VariantData {
 
     type = VariantType::TinyString;
 
+    // Zero-fill the entire buffer to prevent any OOB read even if
+    // the VariantData is later corrupted or accessed after free.
+    for (uint8_t i = 0; i <= tinyStringMaxLength; i++)
+      content.asTinyString[i] = 0;
+
     auto n = uint8_t(s.size());
     for (uint8_t i = 0; i < n; i++) {
       char c = s[i];
       ARDUINOJSON_ASSERT(c != 0);  // no NUL in tiny string
       content.asTinyString[i] = c;
     }
-
-    content.asTinyString[n] = 0;
   }
 
   void setLongString(StringNode* s) {

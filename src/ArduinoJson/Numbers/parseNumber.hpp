@@ -14,6 +14,16 @@
 
 ARDUINOJSON_BEGIN_PRIVATE_NAMESPACE
 
+namespace detail {
+inline bool charInBounds(const char* s, size_t maxLen, char c) {
+  return maxLen > 0 && *s == c;
+}
+
+inline bool digitInBounds(const char* s, size_t maxLen) {
+  return maxLen > 0 && isdigit(*s);
+}
+}  // namespace detail
+
 template <typename A, typename B>
 using largest_type = conditional_t<(sizeof(A) > sizeof(B)), A, B>;
 
@@ -102,7 +112,7 @@ class Number {
 #endif
 };
 
-inline Number parseNumber(const char* s) {
+inline Number parseNumber(const char* s, size_t maxLen) {
   using traits = FloatTraits<JsonFloat>;
   using mantissa_t = largest_type<traits::mantissa_type, JsonUInt>;
   using exponent_t = traits::exponent_type;
@@ -114,32 +124,34 @@ inline Number parseNumber(const char* s) {
     case '-':
       is_negative = true;
       s++;
+      maxLen--;
       break;
     case '+':
       s++;
+      maxLen--;
       break;
   }
 
 #if ARDUINOJSON_ENABLE_NAN
-  if (*s == 'n' || *s == 'N') {
+  if (maxLen > 0 && (*s == 'n' || *s == 'N')) {
     return Number(traits::nan());
   }
 #endif
 
 #if ARDUINOJSON_ENABLE_INFINITY
-  if (*s == 'i' || *s == 'I') {
+  if (maxLen > 0 && (*s == 'i' || *s == 'I')) {
     return Number(is_negative ? -traits::inf() : traits::inf());
   }
 #endif
 
-  if (!isdigit(*s) && *s != '.')
+  if (maxLen == 0 || (!isdigit(*s) && *s != '.'))
     return Number();
 
   mantissa_t mantissa = 0;
   exponent_t exponent_offset = 0;
   const mantissa_t maxUint = JsonUInt(-1);
 
-  while (isdigit(*s)) {
+  while (detail::digitInBounds(s, maxLen)) {
     uint8_t digit = uint8_t(*s - '0');
     if (mantissa > maxUint / 10)
       break;
@@ -148,9 +160,10 @@ inline Number parseNumber(const char* s) {
       break;
     mantissa += digit;
     s++;
+    maxLen--;
   }
 
-  if (*s == '\0') {
+  if (maxLen == 0 || *s == '\0') {
     if (is_negative) {
       const mantissa_t sintMantissaMax = mantissa_t(1)
                                          << (sizeof(JsonInteger) * 8 - 1);
@@ -169,34 +182,41 @@ inline Number parseNumber(const char* s) {
   }
 
   // remaing digits can't fit in the mantissa
-  while (isdigit(*s)) {
+  while (detail::digitInBounds(s, maxLen)) {
     exponent_offset++;
     s++;
+    maxLen--;
   }
 
-  if (*s == '.') {
+  if (detail::charInBounds(s, maxLen, '.')) {
     s++;
-    while (isdigit(*s)) {
+    maxLen--;
+    while (detail::digitInBounds(s, maxLen)) {
       if (mantissa < traits::mantissa_max / 10) {
         mantissa = mantissa * 10 + uint8_t(*s - '0');
         exponent_offset--;
       }
       s++;
+      maxLen--;
     }
   }
 
   int exponent = 0;
-  if (*s == 'e' || *s == 'E') {
+  if (detail::charInBounds(s, maxLen, 'e') ||
+      detail::charInBounds(s, maxLen, 'E')) {
     s++;
+    maxLen--;
     bool negative_exponent = false;
-    if (*s == '-') {
+    if (maxLen > 0 && *s == '-') {
       negative_exponent = true;
       s++;
-    } else if (*s == '+') {
+      maxLen--;
+    } else if (maxLen > 0 && *s == '+') {
       s++;
+      maxLen--;
     }
 
-    while (isdigit(*s)) {
+    while (detail::digitInBounds(s, maxLen)) {
       exponent = exponent * 10 + (*s - '0');
       if (exponent + exponent_offset > traits::exponent_max) {
         if (negative_exponent)
@@ -205,6 +225,7 @@ inline Number parseNumber(const char* s) {
           return Number(is_negative ? -traits::inf() : traits::inf());
       }
       s++;
+      maxLen--;
     }
     if (negative_exponent)
       exponent = -exponent;
@@ -212,7 +233,7 @@ inline Number parseNumber(const char* s) {
   exponent += exponent_offset;
 
   // we should be at the end of the string, otherwise it's an error
-  if (*s != '\0')
+  if (maxLen > 0 && *s != '\0')
     return Number();
 
 #if ARDUINOJSON_USE_DOUBLE
@@ -230,9 +251,18 @@ inline Number parseNumber(const char* s) {
   }
 }
 
+inline Number parseNumber(const char* s) {
+  return parseNumber(s, size_t(-1));
+}
+
 template <typename T>
 inline T parseNumber(const char* s) {
   return parseNumber(s).convertTo<T>();
+}
+
+template <typename T>
+inline T parseNumber(const char* s, size_t maxLen) {
+  return parseNumber(s, maxLen).convertTo<T>();
 }
 
 ARDUINOJSON_END_PRIVATE_NAMESPACE

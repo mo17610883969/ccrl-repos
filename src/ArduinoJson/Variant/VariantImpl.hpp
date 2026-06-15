@@ -177,6 +177,7 @@ class VariantImpl {
     auto eightByteValue = getEightByte(data, resources);
 #endif
     const char* str = nullptr;
+    size_t strMaxLen = 0;
     switch (data->type) {
       case VariantType::Boolean:
         return static_cast<T>(data->content.asBoolean);
@@ -192,6 +193,7 @@ class VariantImpl {
 #endif
       case VariantType::TinyString:
         str = data->content.asTinyString;
+        strMaxLen = tinyStringMaxLength + 1;
         break;
       case VariantType::LongString:
         str = data->content.asStringNode->data;
@@ -207,6 +209,8 @@ class VariantImpl {
     }
 
     ARDUINOJSON_ASSERT(str != nullptr);
+    if (strMaxLen > 0)
+      return parseNumber<T>(str, strMaxLen);
     return parseNumber<T>(str);
   }
 
@@ -225,6 +229,7 @@ class VariantImpl {
     auto eightByteValue = getEightByte(data, resources);
 #endif
     const char* str = nullptr;
+    size_t strMaxLen = 0;
     switch (data->type) {
       case VariantType::Boolean:
         return data->content.asBoolean;
@@ -240,6 +245,7 @@ class VariantImpl {
 #endif
       case VariantType::TinyString:
         str = data->content.asTinyString;
+        strMaxLen = tinyStringMaxLength + 1;
         break;
       case VariantType::LongString:
         str = data->content.asStringNode->data;
@@ -255,6 +261,8 @@ class VariantImpl {
     }
 
     ARDUINOJSON_ASSERT(str != nullptr);
+    if (strMaxLen > 0)
+      return parseNumber<T>(str, strMaxLen);
     return parseNumber<T>(str);
   }
 
