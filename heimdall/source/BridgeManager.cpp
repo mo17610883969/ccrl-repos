@@ -525,9 +525,14 @@ bool BridgeManager::BeginSession(void)
 	Interface::Print("\nSome devices may take up to 2 minutes to respond.\nPlease be patient!\n\n");
 	Sleep(3000); // Give the user time to read the message.
 
+	// Committing a transfer sequence to NAND can take up to 2 minutes, especially on older
+	// devices that don't support changing the packet size (and therefore flush much larger
+	// sequences). Always allow the longer timeout so these devices don't fail the end-of-sequence
+	// confirmation against the 30 second default.
+	fileTransferSequenceTimeout = 120000; // 2 minutes!
+
 	if (deviceDefaultPacketSize != 0) // 0 means changing the packet size is not supported.
 	{
-		fileTransferSequenceTimeout = 120000; // 2 minutes!
 		fileTransferPacketSize = 1048576; // 1 MiB
 		fileTransferSequenceMaxLength = 30; // Therefore, fileTransferPacketSize * fileTransferSequenceMaxLength == 30 MiB per sequence.
 
