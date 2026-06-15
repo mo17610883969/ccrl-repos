@@ -87,13 +87,7 @@ private:
 
 template <unsigned WSIZE, typename T>
 void BlynkAverageSample (T& avg, const T& input) {
-    avg -= avg/WSIZE;
-    const T add = input/WSIZE;
-    // Fix for shorter delays
-    if (add > 0)
-      avg += add;
-    else
-      avg -= 1;
+    avg = (T)(((uint32_t)avg * (WSIZE - 1) + input) / WSIZE);
 }
 
 static inline
