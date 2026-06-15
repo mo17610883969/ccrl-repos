@@ -64,7 +64,11 @@ public:
 
     BlynkTime(const BlynkTime& t) : mTime(t.mTime) {}
 
-    BlynkTime(long seconds) : mTime(seconds % BLYNK_SECS_PER_DAY) {}
+    BlynkTime(long seconds) {
+        long s = seconds % (long)BLYNK_SECS_PER_DAY;
+        if (s < 0) { s += BLYNK_SECS_PER_DAY; }
+        mTime = (uint32_t)s;
+    }
 
     BlynkTime(int hour, int minute, int second)
     {
@@ -89,7 +93,10 @@ public:
 
     void adjustSeconds(int sec) {
         if (isValid()) {
-            mTime = (mTime + sec) % BLYNK_SECS_PER_DAY;
+            long t = (long)mTime + (long)sec;
+            t = t % (long)BLYNK_SECS_PER_DAY;
+            if (t < 0) { t += BLYNK_SECS_PER_DAY; }
+            mTime = (uint32_t)t;
         }
     }
 
