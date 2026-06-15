@@ -27,6 +27,8 @@ template <typename Irq> using get_resources_t = typename Irq::resources_t;
 template <typename Irq>
 using get_all_resources_t = typename Irq::all_resources_t;
 
+template <typename Irq> using get_config_t = typename Irq::config_t;
+
 template <typename Irq> using get_flows_t = typename Irq::flows_t;
 template <typename Irq> using get_all_flows_t = typename Irq::all_flows_t;
 
@@ -434,9 +436,19 @@ struct dynamic_controller {
         using potential_enable_irqs_t =
             boost::mp11::mp_copy_if<detail::descendants_t<Root>,
                                     detail::has_enable_field>;
+        // Map impl types to their config_t so that mp_set_difference
+        // compares config types on both sides. AlreadyEnabled::config_t
+        // yields config types (e.g. element_irq<...>), but
+        // potential_enable_irqs_t contains impl types (e.g.
+        // element_irq_impl<element_irq<...>, Nexi...>). Without this
+        // mapping the set difference never matches and already-statically
+        // enabled top-level IRQs are redundantly re-written.
+        using potential_enable_configs_t =
+            boost::mp11::mp_transform<detail::get_config_t,
+                                      potential_enable_irqs_t>;
         using enable_irqs_t = boost::mp11::mp_set_difference<
-            potential_enable_irqs_t,
-            stdx::tuple<typename AlreadyEnabled::config_t...>>;
+            potential_enable_configs_t,
+            stdx::type_list<typename AlreadyEnabled::config_t...>>;
 
         using active_resources_t =
             Policy::template active_resources_t<resources_t>;
