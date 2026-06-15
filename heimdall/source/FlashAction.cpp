@@ -326,9 +326,21 @@ static PitData *getPitData(BridgeManager *bridgeManager, FILE *pitFile, bool rep
 		unsigned char *pitFileBuffer = new unsigned char[localPitFileSize];
 		memset(pitFileBuffer, 0, localPitFileSize);
 
-		int dataRead = fread(pitFileBuffer, 1, localPitFileSize, pitFile);
+		// fread may return fewer bytes than requested in a single call (e.g. on network
+		// filesystems), so loop until the whole file has been read or no progress is made.
+		unsigned int dataRead = 0;
 
-		if (dataRead > 0)
+		while (dataRead < localPitFileSize)
+		{
+			size_t bytesRead = fread(pitFileBuffer + dataRead, 1, localPitFileSize - dataRead, pitFile);
+
+			if (bytesRead == 0)
+				break;
+
+			dataRead += (unsigned int)bytesRead;
+		}
+
+		if (dataRead == localPitFileSize)
 		{
 			FileRewind(pitFile);
 
