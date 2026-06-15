@@ -191,7 +191,12 @@ constexpr auto remove_cheapest_bit(detail::raw_integral_t<T> mask,
     auto const t_digits = std::numeric_limits<raw_t>::digits;
     auto bmask = stdx::bitset<t_digits>{mask};
 
-    auto cheapest_bit = std::size_t{};
+    // Poison sentinel: if the loop body never executes (i.e. mask has no bits
+    // set), cheapest_bit retains this out-of-range value, causing
+    // bmask.reset(cheapest_bit) to fail loudly (out_of_range at runtime, or a
+    // compile-time error in constexpr context) rather than silently clearing
+    // bit 0 and returning an incorrect mask.
+    auto cheapest_bit = std::numeric_limits<std::size_t>::max();
     auto min_num_dups = std::numeric_limits<std::size_t>::max();
 
     for_each(
@@ -242,6 +247,9 @@ constexpr auto calc_pseudo_pext_mask(std::array<entry<T, V>, S> const &pairs,
     // collisions. try to remove the most number of bits from the mask while
     // staying under the max search length.
     auto prev_longest_run = std::size_t{};
+    // Precondition for remove_cheapest_bit: mask must have bits to remove.
+    // The popcount > 4 guard ensures at least 5 bits remain set before each
+    // call, satisfying that contract.
     while (max_search_len > 1 && std::popcount(mask) > 4) {
         auto try_mask = remove_cheapest_bit(mask, keys);
         auto current_longest_run = count_longest_run(with_mask(try_mask, keys));
