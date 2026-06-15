@@ -229,6 +229,21 @@ static bool setupPartitionFlashInfo(const vector<PartitionFile>& partitionFiles,
 		partitionFlashInfos.push_back(PartitionFlashInfo(pitEntry, it->file));
 	}
 
+	// Validate binaryType for all partitions before starting any flash operations.
+	// This prevents partial flashing when a PIT file contains unsupported binary types.
+	for (vector<PartitionFlashInfo>::const_iterator it = partitionFlashInfos.begin(); it != partitionFlashInfos.end(); it++)
+	{
+		if (!PitEntry::IsBinaryTypeKnown(it->pitEntry->GetBinaryType()))
+		{
+			Interface::PrintError("Partition \"%s\" has unsupported binary type (%u) in the PIT file!\n"
+				"Only binary types 0 (AP/Phone) and 1 (CP/Modem) are supported.\n"
+				"The PIT file may be intended for a different device or firmware version.\n",
+				it->pitEntry->GetPartitionName(),
+				it->pitEntry->GetBinaryType());
+			return (false);
+		}
+	}
+
 	return (true);
 }
 
@@ -250,6 +265,16 @@ static bool flashPitData(BridgeManager *bridgeManager, const PitData *pitData)
 
 static bool flashFile(BridgeManager *bridgeManager, const PartitionFlashInfo& partitionFlashInfo)
 {
+	if (!PitEntry::IsBinaryTypeKnown(partitionFlashInfo.pitEntry->GetBinaryType()))
+	{
+		Interface::PrintError("Partition \"%s\" has an unsupported binary type (%u) in the PIT file!\n"
+			"This likely indicates the PIT file was created for a different device or firmware version.\n"
+			"Flashing this partition could corrupt device data. Aborting.\n",
+			partitionFlashInfo.pitEntry->GetPartitionName(),
+			partitionFlashInfo.pitEntry->GetBinaryType());
+		return (false);
+	}
+
 	if (partitionFlashInfo.pitEntry->GetBinaryType() == PitEntry::kBinaryTypeCommunicationProcessor) // Modem
 	{			
 		Interface::Print("Uploading %s\n", partitionFlashInfo.pitEntry->GetPartitionName());

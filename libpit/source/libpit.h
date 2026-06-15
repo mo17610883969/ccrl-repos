@@ -58,6 +58,12 @@ namespace libpit
 				kBinaryTypeCommunicationProcessor = 1
 			};
 
+			static bool IsBinaryTypeKnown(unsigned int binaryType)
+			{
+				return binaryType == kBinaryTypeApplicationProcessor
+					|| binaryType == kBinaryTypeCommunicationProcessor;
+			}
+
 			enum
 			{
 				kDeviceTypeOneNand = 0,

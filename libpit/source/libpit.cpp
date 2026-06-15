@@ -25,7 +25,7 @@ using namespace libpit;
 
 PitEntry::PitEntry()
 {
-	binaryType = false;
+	binaryType = 0;
 	deviceType = 0;
 	identifier = 0;
 	attributes = 0;
