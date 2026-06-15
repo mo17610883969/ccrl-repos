@@ -423,7 +423,11 @@ THE SOFTWARE.
 
 class MPU6050_Base {
     public:
-        MPU6050_Base(uint8_t address=MPU6050_DEFAULT_ADDRESS);
+        // i2cDevPath selects the I2C bus this instance talks to (e.g. "/dev/i2c-1").
+        // It is stored in wireObj and forwarded to every I2Cdev call, so several
+        // MPU6050 instances can drive different buses in one process. When NULL,
+        // the bus set via I2Cdev::initialize() is used (legacy single-bus behavior).
+        MPU6050_Base(uint8_t address=MPU6050_DEFAULT_ADDRESS, const char *i2cDevPath=0);
 
         void initialize();
         bool testConnection();
