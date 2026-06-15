@@ -191,7 +191,14 @@ constexpr auto remove_cheapest_bit(detail::raw_integral_t<T> mask,
     auto const t_digits = std::numeric_limits<raw_t>::digits;
     auto bmask = stdx::bitset<t_digits>{mask};
 
-    auto cheapest_bit = std::size_t{};
+    // Sentinel meaning "no candidate bit selected yet". Valid bit indices are
+    // 0 .. t_digits-1, so an out-of-range value lets us detect the case where
+    // the search loop below never selects a bit (e.g. an empty mask, or a
+    // future refactor that changes the iteration or the caller's guard). Using
+    // a real index like 0 as the initializer would instead silently reset an
+    // arbitrary, unanalyzed bit.
+    constexpr auto no_bit = std::numeric_limits<std::size_t>::max();
+    auto cheapest_bit = no_bit;
     auto min_num_dups = std::numeric_limits<std::size_t>::max();
 
     for_each(
@@ -210,7 +217,11 @@ constexpr auto remove_cheapest_bit(detail::raw_integral_t<T> mask,
         },
         bmask);
 
-    bmask.reset(cheapest_bit);
+    // Only remove a bit if the search actually selected one. If no candidate
+    // was found there is nothing to remove, so return the mask unchanged.
+    if (cheapest_bit != no_bit) {
+        bmask.reset(cheapest_bit);
+    }
     return bmask.template to<raw_t>();
 }
 
