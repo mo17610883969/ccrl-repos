@@ -95,6 +95,7 @@ static_assert(_MSC_FULL_VER >= 190024210, "Visual C++ 2015 Update 3 or later req
 
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 namespace chaiscript {
@@ -205,7 +206,7 @@ namespace chaiscript {
           }
           break;
         default:
-          break;
+          throw std::invalid_argument(std::string("Invalid character '") + c + "' in floating-point literal");
       }
     }
     return exponent ? base * std::pow(T(10), t * static_cast<T>(exponent)) : t;
