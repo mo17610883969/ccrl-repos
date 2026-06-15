@@ -121,30 +121,42 @@ namespace chaiscript {
     static std::string to_json(const Boxed_Value &t_bv) { return to_json_object(t_bv).dump(); }
 
     static json::JSON to_json_object(const Boxed_Value &t_bv) {
-      try {
-        const std::map<std::string, Boxed_Value> m = chaiscript::boxed_cast<const std::map<std::string, Boxed_Value> &>(t_bv);
+      // Early-return for null/undef — avoids throwing through 6 catch blocks,
+      // which is especially expensive on ARM Cortex-M (hundreds of µs per exception).
+      if (t_bv.is_null() || t_bv.is_undef()) {
+        return json::JSON();
+      }
 
+      // Use non-throwing is_type() checks before expensive boxed_cast attempts
+      // to minimize exception-based control flow on embedded targets.
+
+      if (t_bv.is_type(user_type<std::map<std::string, Boxed_Value>>())) {
+        const auto &m = boxed_cast<const std::map<std::string, Boxed_Value> &>(t_bv);
         json::JSON obj(json::JSON::Class::Object);
         for (const auto &o : m) {
           obj[o.first] = to_json_object(o.second);
         }
         return obj;
-      } catch (const chaiscript::exception::bad_boxed_cast &) {
-        // not a map
       }
 
-      try {
-        const std::vector<Boxed_Value> v = chaiscript::boxed_cast<const std::vector<Boxed_Value> &>(t_bv);
-
+      if (t_bv.is_type(user_type<std::vector<Boxed_Value>>())) {
+        const auto &v = boxed_cast<const std::vector<Boxed_Value> &>(t_bv);
         json::JSON obj(json::JSON::Class::Array);
         for (size_t i = 0; i < v.size(); ++i) {
           obj[i] = to_json_object(v[i]);
         }
         return obj;
-      } catch (const chaiscript::exception::bad_boxed_cast &) {
-        // not a vector
       }
 
+      if (t_bv.is_type(user_type<bool>())) {
+        return json::JSON(boxed_cast<bool>(t_bv));
+      }
+
+      if (t_bv.is_type(user_type<std::string>())) {
+        return json::JSON(boxed_cast<std::string>(t_bv));
+      }
+
+      // Numeric types — Boxed_Number constructor may throw for non-numeric types
       try {
         Boxed_Number bn(t_bv);
         if (Boxed_Number::is_floating_point(t_bv)) {
@@ -156,18 +168,7 @@ namespace chaiscript {
         // not a number
       }
 
-      try {
-        return json::JSON(boxed_cast<bool>(t_bv));
-      } catch (const chaiscript::exception::bad_boxed_cast &) {
-        // not a bool
-      }
-
-      try {
-        return json::JSON(boxed_cast<std::string>(t_bv));
-      } catch (const chaiscript::exception::bad_boxed_cast &) {
-        // not a string
-      }
-
+      // Dynamic_Object — no cheap is_type() check available for derived types
       try {
         const chaiscript::dispatch::Dynamic_Object &o = boxed_cast<const dispatch::Dynamic_Object &>(t_bv);
 
@@ -179,9 +180,6 @@ namespace chaiscript {
       } catch (const chaiscript::exception::bad_boxed_cast &) {
         // not a dynamic object
       }
-
-      if (t_bv.is_null())
-        return json::JSON(); // a null value
 
       throw std::runtime_error("Unknown object type to convert to JSON");
     }
