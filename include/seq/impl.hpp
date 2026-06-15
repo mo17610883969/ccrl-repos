@@ -1,5 +1,6 @@
 #pragma once
 
+#include <log/log.hpp>
 #include <seq/step.hpp>
 
 #include <stdx/ct_string.hpp>
@@ -39,6 +40,9 @@ struct impl {
 
   private:
     constexpr auto step_forward() -> status {
+        CIB_ASSERT(next_step < NumSteps,
+                   "step_forward: next_step ({}) >= NumSteps ({})",
+                   next_step, NumSteps);
         if (_forward_steps[next_step]() == status::NOT_DONE) {
             return status::NOT_DONE;
         }
@@ -47,6 +51,7 @@ struct impl {
     }
 
     constexpr auto step_backward() -> status {
+        CIB_ASSERT(next_step > 0, "step_backward: next_step is already 0");
         if (_backward_steps[next_step - 1]() == status::NOT_DONE) {
             return status::NOT_DONE;
         }
