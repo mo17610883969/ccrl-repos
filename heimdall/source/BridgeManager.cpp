@@ -297,7 +297,7 @@ bool BridgeManager::InitialiseProtocol(void)
 {
 	Interface::Print("Initialising protocol...\n");
 
-	unsigned char dataBuffer[7];
+	unsigned char dataBuffer[8];
 
 	// Send "ODIN"
 	memcpy(dataBuffer, "ODIN", 4);
@@ -309,7 +309,7 @@ bool BridgeManager::InitialiseProtocol(void)
 	}
 
 	// Expect "LOKE"
-	memset(dataBuffer, 0, 7);
+	memset(dataBuffer, 0, sizeof(dataBuffer));
 
 	int dataTransferred = 0;
 
