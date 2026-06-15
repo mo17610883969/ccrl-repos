@@ -13,7 +13,7 @@ ARDUINOJSON_BEGIN_PRIVATE_NAMESPACE
 
 struct FloatParts {
   uint32_t integral;
-  uint32_t decimal;
+  uint64_t decimal;
   int16_t exponent;
   int8_t decimalPlaces;
 };
@@ -49,12 +49,12 @@ inline int16_t normalize(TFloat& value) {
   return powersOf10;
 }
 
-constexpr uint32_t pow10(int exponent) {
+constexpr uint64_t pow10(int exponent) {
   return (exponent == 0) ? 1 : 10 * pow10(exponent - 1);
 }
 
 inline FloatParts decomposeFloat(JsonFloat value, int8_t decimalPlaces) {
-  uint32_t maxDecimalPart = pow10(decimalPlaces);
+  uint64_t maxDecimalPart = pow10(decimalPlaces);
 
   int16_t exponent = normalize(value);
 
@@ -68,12 +68,12 @@ inline FloatParts decomposeFloat(JsonFloat value, int8_t decimalPlaces) {
   JsonFloat remainder =
       (value - JsonFloat(integral)) * JsonFloat(maxDecimalPart);
 
-  uint32_t decimal = uint32_t(remainder);
+  uint64_t decimal = uint64_t(remainder);
   remainder = remainder - JsonFloat(decimal);
 
   // rounding:
   // increment by 1 if remainder >= 0.5
-  decimal += uint32_t(remainder * 2);
+  decimal += uint64_t(remainder * 2);
   if (decimal >= maxDecimalPart) {
     decimal = 0;
     integral++;

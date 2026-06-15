@@ -132,9 +132,9 @@ class TextFormatter {
     writeRaw(begin, end);
   }
 
-  void writeDecimals(uint32_t value, int8_t width) {
+  void writeDecimals(uint64_t value, int8_t width) {
     // buffer should be big enough for all digits and the dot
-    char buffer[16];
+    char buffer[24];
     char* end = buffer + sizeof(buffer);
     char* begin = end;
 

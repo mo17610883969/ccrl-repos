@@ -39,4 +39,12 @@ TEST_CASE("decomposeFloat()") {
     REQUIRE(parts.decimalPlaces == 6);
     REQUIRE(parts.exponent == -38);
   }
+
+  SECTION("3.141592653589 with 12 decimal places") {
+    auto parts = decomposeFloat(3.141592653589, 12);
+    REQUIRE(parts.integral == 3);
+    REQUIRE(parts.decimal == 141592653589);
+    REQUIRE(parts.decimalPlaces == 12);
+    REQUIRE(parts.exponent == 0);
+  }
 }
