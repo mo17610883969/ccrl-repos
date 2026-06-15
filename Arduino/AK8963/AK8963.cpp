@@ -93,11 +93,26 @@ bool AK8963::getDataOverrun() {
 }
 
 // H* registers
-void AK8963::getHeading(int16_t *x, int16_t *y, int16_t *z) {
-    I2Cdev::readBytes(devAddr, AK8963_RA_HXL, 6, buffer);
-    *x = (((int16_t)buffer[1]) << 8) | buffer[0];
-    *y = (((int16_t)buffer[3]) << 8) | buffer[2];
-    *z = (((int16_t)buffer[5]) << 8) | buffer[4];
+bool AK8963::getHeading(int16_t *x, int16_t *y, int16_t *z) {
+    // Per the AK8963 datasheet the measurement read sequence is ST1 -> data -> ST2.
+    // Read ST1, the six data registers (HXL..HZH) and ST2 in one contiguous burst
+    // (registers 0x02..0x09). Reading ST2 releases the measurement-data lock, so it
+    // must always be read after the data registers or subsequent measurements will
+    // not update the data registers.
+    I2Cdev::readBytes(devAddr, AK8963_RA_ST1, 8, buffer);
+    // buffer[0] = ST1, buffer[1..6] = HXL..HZH, buffer[7] = ST2
+    if (!(buffer[0] & (1 << AK8963_ST1_DRDY_BIT))) {
+        // No new measurement data is ready; leave outputs unchanged.
+        return false;
+    }
+    if (buffer[7] & (1 << AK8963_ST2_HOFL_BIT)) {
+        // Magnetic sensor overflow: the measurement is invalid and must be discarded.
+        return false;
+    }
+    *x = (((int16_t)buffer[2]) << 8) | buffer[1];
+    *y = (((int16_t)buffer[4]) << 8) | buffer[3];
+    *z = (((int16_t)buffer[6]) << 8) | buffer[5];
+    return true;
 }
 int16_t AK8963::getHeadingX() {
     I2Cdev::readBytes(devAddr, AK8963_RA_HXL, 2, buffer);

@@ -110,7 +110,7 @@ class AK8963 {
         bool getDataOverrun();
 
         // H* registers
-        void getHeading(int16_t *x, int16_t *y, int16_t *z);
+        bool getHeading(int16_t *x, int16_t *y, int16_t *z);
         int16_t getHeadingX();
         int16_t getHeadingY();
         int16_t getHeadingZ();
@@ -144,7 +144,7 @@ class AK8963 {
 
     private:
         uint8_t devAddr;
-        uint8_t buffer[6];
+        uint8_t buffer[8];
         uint8_t mode;
 };
 
