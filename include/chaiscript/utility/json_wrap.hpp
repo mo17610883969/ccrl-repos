@@ -69,7 +69,7 @@ namespace chaiscript {
           auto obj = dispatch::Dynamic_Object("JSON_Object");
 
           for (const auto &p : t_json.object_range()) {
-            obj.get_attr(p.first) = object_from_json(p.second);
+            obj.add_attr(p.first) = object_from_json(p.second);
           }
 
           return Boxed_Value(std::move(obj));
@@ -108,7 +108,7 @@ namespace chaiscript {
       auto obj = dispatch::Dynamic_Object("JSON_Object");
 
       for (const auto &p : t_map) {
-        obj.get_attr(p.first) = p.second;
+        obj.add_attr(p.first) = p.second;
       }
 
       return Boxed_Value(std::move(obj));

@@ -166,7 +166,7 @@ namespace chaiscript {
           if (m_rewrap) {
             auto bv = Boxed_Value(dispatch::Dynamic_Object(m_type_name), true);
             auto *obj = static_cast<dispatch::Dynamic_Object *>(bv.get_ptr());
-            obj->get_attr("__value") = result;
+            obj->add_attr("__value") = result;
             return bv;
           }
           return result;
@@ -1076,7 +1076,7 @@ namespace chaiscript {
         auto ctor_body = dispatch::make_dynamic_proxy_function(
             [](const Function_Params &t_params) -> Boxed_Value {
               auto *obj = static_cast<dispatch::Dynamic_Object *>(t_params[0].get_ptr());
-              obj->get_attr("__value") = t_params[1];
+              obj->add_attr("__value") = t_params[1];
               return void_var();
             },
             2,
@@ -1187,7 +1187,7 @@ namespace chaiscript {
           valid_values.push_back(val_bv);
 
           dispatch::Dynamic_Object dobj(enum_name);
-          dobj.get_attr("value") = val_bv;
+          dobj.add_attr("value") = val_bv;
           dobj.set_explicit(true);
           container[val_name] = const_var(dobj);
         }
@@ -1200,7 +1200,7 @@ namespace chaiscript {
               for (const auto &v : *shared_valid) {
                 if (Boxed_Number::equals(Boxed_Number(v), converted)) {
                   dispatch::Dynamic_Object dobj(enum_name);
-                  dobj.get_attr("value") = converted.bv;
+                  dobj.add_attr("value") = converted.bv;
                   dobj.set_explicit(true);
                   return const_var(dobj);
                 }
@@ -1928,7 +1928,7 @@ namespace chaiscript {
 
           t_ss->add(std::make_shared<dispatch::detail::Dynamic_Object_Function>(std::move(class_name),
                                                                                 fun([attr_name](dispatch::Dynamic_Object &t_obj) {
-                                                                                  return t_obj.get_attr(attr_name);
+                                                                                  return t_obj.add_attr(attr_name);
                                                                                 }),
                                                                                 true
 

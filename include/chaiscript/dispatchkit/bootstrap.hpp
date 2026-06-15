@@ -310,6 +310,8 @@ namespace chaiscript::bootstrap {
       m.add(fun(static_cast<const Boxed_Value &(dispatch::Dynamic_Object::*)(const std::string &) const>(&dispatch::Dynamic_Object::get_attr)),
             "get_attr");
 
+      m.add(fun(&dispatch::Dynamic_Object::add_attr), "add_attr");
+
       m.add(fun(static_cast<Boxed_Value &(dispatch::Dynamic_Object::*)(const std::string &)>(&dispatch::Dynamic_Object::method_missing)),
             "method_missing");
       m.add(fun(static_cast<const Boxed_Value &(dispatch::Dynamic_Object::*)(const std::string &) const>(
@@ -323,13 +325,13 @@ namespace chaiscript::bootstrap {
       m.eval(R"chaiscript(
           def Dynamic_Object::clone() {
             auto &new_o = Dynamic_Object(this.get_type_name());
-            for_each(this.get_attrs(), fun[new_o](x) { new_o.get_attr(x.first) = x.second; } );
+            for_each(this.get_attrs(), fun[new_o](x) { new_o.add_attr(x.first) = x.second; } );
             new_o;
           }
 
           def `=`(Dynamic_Object lhs, Dynamic_Object rhs) : lhs.get_type_name() == rhs.get_type_name()
           {
-            for_each(rhs.get_attrs(), fun[lhs](x) { lhs.get_attr(x.first) = clone(x.second); } );
+            for_each(rhs.get_attrs(), fun[lhs](x) { lhs.add_attr(x.first) = clone(x.second); } );
           }
 
           def `!=`(Dynamic_Object lhs, Dynamic_Object rhs) : lhs.get_type_name() == rhs.get_type_name()
