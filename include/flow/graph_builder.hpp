@@ -161,6 +161,7 @@ struct graph_builder {
                             sources.insert(entry);
                         }
                     }
+                    g.erase(n);
                 }
             }
         }
