@@ -82,14 +82,17 @@ template <stdx::ct_string Msg> constexpr auto cx_log_wrap(int, auto &&...args) {
         stdx::extend_env_t<cib_log_env_t, logging::get_level, LEVEL>>(         \
         __FILE__, __LINE__, STDX_CT_FORMAT(__VA_ARGS__))
 
+// NB: a *literal* comma is used between the level and the forwarded message
+// args (rather than __VA_OPT__(, )). GCC <= 12 in C++20 mode mis-distributes
+// arguments when an __VA_OPT__-synthesized comma is rescanned as the argument
+// list of another function-like macro (here CIB_LOG_WITH_LEVEL), which breaks
+// the multi-argument case (e.g. CIB_INFO("{} {}", a, b)). A literal comma is
+// ordinary variadic forwarding and expands identically on GCC and Clang.
 #define CIB_TRACE(...)                                                         \
-    CIB_LOG_WITH_LEVEL(logging::level::TRACE __VA_OPT__(, ) __VA_ARGS__)
-#define CIB_INFO(...)                                                          \
-    CIB_LOG_WITH_LEVEL(logging::level::INFO __VA_OPT__(, ) __VA_ARGS__)
-#define CIB_WARN(...)                                                          \
-    CIB_LOG_WITH_LEVEL(logging::level::WARN __VA_OPT__(, ) __VA_ARGS__)
-#define CIB_ERROR(...)                                                         \
-    CIB_LOG_WITH_LEVEL(logging::level::ERROR __VA_OPT__(, ) __VA_ARGS__)
+    CIB_LOG_WITH_LEVEL(logging::level::TRACE, __VA_ARGS__)
+#define CIB_INFO(...) CIB_LOG_WITH_LEVEL(logging::level::INFO, __VA_ARGS__)
+#define CIB_WARN(...) CIB_LOG_WITH_LEVEL(logging::level::WARN, __VA_ARGS__)
+#define CIB_ERROR(...) CIB_LOG_WITH_LEVEL(logging::level::ERROR, __VA_ARGS__)
 
 namespace logging {
 template <stdx::ct_string Fmt, typename Env, typename F, typename L>

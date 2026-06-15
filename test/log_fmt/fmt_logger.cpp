@@ -53,6 +53,13 @@ TEST_CASE("logging behavior can be properly overridden", "[fmt_logger]") {
     CHECK(buffer.substr(buffer.size() - std::size("Hello")) == "Hello\n");
 }
 
+TEST_CASE("fmt logger handles multiple format arguments", "[fmt_logger]") {
+    buffer.clear();
+    CIB_INFO("a={}, b={}", 1, 2);
+    CAPTURE(buffer);
+    CHECK(buffer.substr(buffer.size() - std::size("a=1, b=2")) == "a=1, b=2\n");
+}
+
 namespace detail {
 enum struct E1 { A, B, C };
 enum struct E2 { A, B, C };
