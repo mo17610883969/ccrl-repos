@@ -113,6 +113,52 @@ TEST_CASE("Compare JsonVariant with JsonVariant") {
     CHECK_FALSE(a == b);
   }
 
+  SECTION("serialized('hello world') vs RawString('hello')") {
+    a.set(serialized("hello world"));
+
+    CHECK(a != RawString("hello"));
+    CHECK_FALSE(a == RawString("hello"));
+    CHECK(a > RawString("hello"));
+    CHECK(a >= RawString("hello"));
+    CHECK_FALSE(a < RawString("hello"));
+    CHECK_FALSE(a <= RawString("hello"));
+  }
+
+  SECTION("serialized('hello') vs RawString('hello world')") {
+    a.set(serialized("hello"));
+
+    CHECK(a != RawString("hello world"));
+    CHECK_FALSE(a == RawString("hello world"));
+    CHECK(a < RawString("hello world"));
+    CHECK(a <= RawString("hello world"));
+    CHECK_FALSE(a > RawString("hello world"));
+    CHECK_FALSE(a >= RawString("hello world"));
+  }
+
+  SECTION("serialized('abc') vs serialized('abcd')") {
+    a.set(serialized("abc"));
+    b.set(serialized("abcd"));
+
+    CHECK(a != b);
+    CHECK(a < b);
+    CHECK(a <= b);
+    CHECK_FALSE(a == b);
+    CHECK_FALSE(a > b);
+    CHECK_FALSE(a >= b);
+  }
+
+  SECTION("serialized('abcd') vs serialized('abc')") {
+    a.set(serialized("abcd"));
+    b.set(serialized("abc"));
+
+    CHECK(a != b);
+    CHECK(a > b);
+    CHECK(a >= b);
+    CHECK_FALSE(a < b);
+    CHECK_FALSE(a <= b);
+    CHECK_FALSE(a == b);
+  }
+
   SECTION("MsgPackBinary('abc') vs MsgPackBinary('abc')") {
     a.set(MsgPackBinary("abc", 4));
     b.set(MsgPackBinary("abc", 4));
