@@ -278,6 +278,11 @@ v_io_size FIFOBuffer::readAndWriteToStream(data::stream::WriteCallback* stream, 
   /* DO NOT call stream.write() twice if size > count !!! */
   if(size > count){
     size = count;
+    auto bytesWritten = stream->write(&m_buffer[m_readPosition], size, action);
+    if(bytesWritten > 0) {
+      m_readPosition += bytesWritten;
+    }
+    return bytesWritten;
   } else if(size == 0) {
 
     auto bytesWritten = stream->write(m_buffer, m_writePosition, action);
@@ -291,9 +296,34 @@ v_io_size FIFOBuffer::readAndWriteToStream(data::stream::WriteCallback* stream, 
 
   }
 
+  /* Tail fits within count (0 < size <= count): write tail, then head */
   auto bytesWritten = stream->write(&m_buffer[m_readPosition], size, action);
   if(bytesWritten > 0) {
     m_readPosition += bytesWritten;
+    if(bytesWritten == size) {
+      /* Tail fully written — now write the wrapped head portion */
+      auto size2 = m_writePosition;
+      if(size2 > count - size) {
+        size2 = count - size;
+      }
+      if(size2 > 0) {
+        auto bytesWritten2 = stream->write(m_buffer, size2, action);
+        if(bytesWritten2 > 0) {
+          m_readPosition = bytesWritten2;
+          if(m_readPosition == m_writePosition) {
+            m_canRead = false;
+          }
+        } else {
+          m_readPosition = 0;
+        }
+        return bytesWritten + (bytesWritten2 > 0 ? bytesWritten2 : 0);
+      }
+      /* m_writePosition == 0: no head data to write */
+      m_readPosition = 0;
+      if(m_writePosition == 0) {
+        m_canRead = false;
+      }
+    }
   }
   return bytesWritten;
 
@@ -329,6 +359,12 @@ v_io_size FIFOBuffer::readFromStreamAndWrite(data::stream::ReadCallback* stream,
   /* DO NOT call stream.read() twice if size > count !!! */
   if(size > count){
     size = count;
+    auto bytesRead = stream->read(&m_buffer[m_writePosition], size, action);
+    if(bytesRead > 0) {
+      m_writePosition += bytesRead;
+      m_canRead = true;
+    }
+    return bytesRead;
   } else if(size == 0) {
 
     auto bytesRead = stream->read(m_buffer, m_readPosition, action);
@@ -341,10 +377,28 @@ v_io_size FIFOBuffer::readFromStreamAndWrite(data::stream::ReadCallback* stream,
 
   }
 
+  /* Tail space fits within count (0 < size <= count): fill tail, then head */
   auto bytesRead = stream->read(&m_buffer[m_writePosition], size, action);
   if(bytesRead > 0) {
     m_writePosition += bytesRead;
     m_canRead = true;
+    if(bytesRead == size) {
+      /* Tail fully filled — now read into the wrapped head portion */
+      auto size2 = m_readPosition;
+      if(size2 > count - size) {
+        size2 = count - size;
+      }
+      if(size2 > 0) {
+        auto bytesRead2 = stream->read(m_buffer, size2, action);
+        if(bytesRead2 > 0) {
+          m_writePosition = bytesRead2;
+        } else {
+          m_writePosition = 0;
+        }
+        return bytesRead + (bytesRead2 > 0 ? bytesRead2 : 0);
+      }
+      m_writePosition = 0;
+    }
   }
 
   return bytesRead;
