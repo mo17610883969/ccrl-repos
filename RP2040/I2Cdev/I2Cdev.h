@@ -43,9 +43,14 @@ THE SOFTWARE.
 // 1000ms default read timeout (modify with "I2Cdev::readTimeout = [ms];")
 #define I2CDEV_DEFAULT_READ_TIMEOUT     ((uint32_t)1000000) // RP2040 I2C functions with timeout use microseconds so we have to multiply by 10^3
 
+// Default I2C baud rate used by I2Cdev::initialize() (400kHz fast mode)
+#define I2CDEV_DEFAULT_BAUD_RATE        ((uint)400000)
+
 class I2Cdev {
     public:
         I2Cdev();
+
+        static void initialize();
 
         static int8_t readBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t *data, uint32_t timeout=I2Cdev::readTimeout);
         static int8_t readBitW(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint16_t *data, uint32_t timeout=I2Cdev::readTimeout);

@@ -37,6 +37,19 @@ THE SOFTWARE.
 I2Cdev::I2Cdev() {
 }
 
+/** Initialize the default I2C peripheral.
+ * Configures the default I2C instance (i2c_default) at the default baud rate
+ * and routes the default SDA/SCL pins to the I2C function with internal
+ * pull-ups enabled. Call this once before using any read/write functions.
+ */
+void I2Cdev::initialize() {
+    i2c_init(i2c_default, I2CDEV_DEFAULT_BAUD_RATE);
+    gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_I2C);
+    gpio_set_function(PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C);
+    gpio_pull_up(PICO_DEFAULT_I2C_SDA_PIN);
+    gpio_pull_up(PICO_DEFAULT_I2C_SCL_PIN);
+}
+
 /** Read a single bit from an 8-bit device register.
  * @param devAddr I2C slave device address
  * @param regAddr Register regAddr to read from
