@@ -116,11 +116,18 @@ struct RawComparer : ComparerBase {
   explicit RawComparer(RawString rhs) : rhs_(rhs) {}
 
   CompareResult visit(RawString lhs) {
-    size_t size = rhs_.size() < lhs.size() ? rhs_.size() : lhs.size();
+    size_t lhsSize = lhs.size();
+    size_t rhsSize = rhs_.size();
+    size_t size = rhsSize < lhsSize ? rhsSize : lhsSize;
     int n = memcmp(lhs.data(), rhs_.data(), size);
     if (n < 0)
       return COMPARE_RESULT_LESS;
     else if (n > 0)
+      return COMPARE_RESULT_GREATER;
+    // Common prefix is equal: the shorter string is "less".
+    else if (lhsSize < rhsSize)
+      return COMPARE_RESULT_LESS;
+    else if (lhsSize > rhsSize)
       return COMPARE_RESULT_GREATER;
     else
       return COMPARE_RESULT_EQUAL;
