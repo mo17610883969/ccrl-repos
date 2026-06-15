@@ -350,37 +350,61 @@ void BlynkParam::add(const __FlashStringHelper* ifsh)
     inline
     void BlynkParam::add(int value)
     {
-        len += snprintf(buff+len, buff_size-len, "%i", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%i", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
     inline
     void BlynkParam::add(unsigned int value)
     {
-        len += snprintf(buff+len, buff_size-len, "%u", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%u", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
     inline
     void BlynkParam::add(long value)
     {
-        len += snprintf(buff+len, buff_size-len, "%li", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%li", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
     inline
     void BlynkParam::add(unsigned long value)
     {
-        len += snprintf(buff+len, buff_size-len, "%lu", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%lu", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
     inline
     void BlynkParam::add(long long value)
     {
-        len += snprintf(buff+len, buff_size-len, "%lli", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%lli", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
     inline
     void BlynkParam::add(unsigned long long value)
     {
-        len += snprintf(buff+len, buff_size-len, "%llu", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%llu", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
 #ifndef BLYNK_NO_FLOAT
@@ -408,13 +432,21 @@ void BlynkParam::add(const __FlashStringHelper* ifsh)
     inline
     void BlynkParam::add(float value)
     {
-        len += snprintf(buff+len, buff_size-len, "%2.3f", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%2.3f", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
     inline
     void BlynkParam::add(double value)
     {
-        len += snprintf(buff+len, buff_size-len, "%2.7f", value)+1;
+        if (len >= buff_size) return;
+        int ret = snprintf(buff+len, buff_size-len, "%2.7f", value);
+        if (ret > 0 && (size_t)ret < buff_size-len) {
+            len += ret + 1;
+        }
     }
 
 #endif
