@@ -92,7 +92,8 @@ namespace chaiscript {
           : (t_size == 4 && t_signed)  ? (Common_Types::t_int32)
           : (t_size == 4)              ? (Common_Types::t_uint32)
           : (t_size == 8 && t_signed)  ? (Common_Types::t_int64)
-                                       : (Common_Types::t_uint64);
+          : (t_size == 8)              ? (Common_Types::t_uint64)
+                                       : (Common_Types::t_long_double);
     }
 
     static Common_Types get_common_type(const Boxed_Value &t_bv) {
