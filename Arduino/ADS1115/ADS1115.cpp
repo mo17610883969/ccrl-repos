@@ -258,6 +258,12 @@ float ADS1115::getMilliVolts(bool triggerAndPoll) {
     case ADS1115_PGA_0P256B:          
     case ADS1115_PGA_0P256C:      
       return (getConversion(triggerAndPoll) * ADS1115_MV_0P256);
+    default:
+      // Unexpected pgaMode (e.g. corrupted state or a failed I2C write):
+      // fall back to the device power-on default gain (2.048V) so the
+      // function always returns a defined value instead of running off
+      // the end of the switch (undefined behavior).
+      return (getConversion(triggerAndPoll) * ADS1115_MV_2P048);
       break;       
   }
 }
@@ -294,6 +300,12 @@ float ADS1115::getMvPerCount() {
     case ADS1115_PGA_0P256B:          
     case ADS1115_PGA_0P256C:      
       return ADS1115_MV_0P256;
+    default:
+      // Unexpected pgaMode (e.g. corrupted state or a failed I2C write):
+      // fall back to the device power-on default gain (2.048V) so the
+      // function always returns a defined value instead of running off
+      // the end of the switch (undefined behavior).
+      return ADS1115_MV_2P048;
       break;       
   }
 }
