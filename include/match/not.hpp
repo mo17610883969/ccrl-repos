@@ -64,7 +64,7 @@ template <matcher M> struct not_t {
             return sum_of_products(and_t{sum_of_products(negate(n.m.lhs)),
                                          sum_of_products(negate(n.m.rhs))});
         } else {
-            return n;
+            return negate(n.m);
         }
     }
 };
