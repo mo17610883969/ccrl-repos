@@ -60,8 +60,12 @@ class StringBuilder {
   }
 
   void append(char c) {
-    if (node_ && size_ == node_->length)
-      node_ = resources_->resizeString(node_, size_ * 2U + 1);
+    if (node_ && size_ == node_->length) {
+      size_t newCapacity = size_ * 2U + 1;
+      if (newCapacity < size_)  // overflow on 16-bit platforms
+        newCapacity = StringNode::maxLength;
+      node_ = resources_->resizeString(node_, newCapacity);
+    }
     if (node_)
       node_->data[size_++] = c;
   }

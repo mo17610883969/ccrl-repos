@@ -50,10 +50,14 @@ struct StringNode {
                             Allocator* allocator) {
     ARDUINOJSON_ASSERT(node != nullptr);
     StringNode* newNode;
-    if (length <= maxLength)
-      newNode = reinterpret_cast<StringNode*>(
-          allocator->reallocate(node, sizeForLength(length)));
-    else
+    if (length <= maxLength) {
+      auto size = sizeForLength(length);
+      if (size < length)  // integer overflow (same check as create())
+        newNode = nullptr;
+      else
+        newNode = reinterpret_cast<StringNode*>(
+            allocator->reallocate(node, size));
+    } else
       newNode = nullptr;
     if (newNode)
       newNode->length = length_type(length);
