@@ -19,3 +19,19 @@ if (false || false || false || true || shouldnt_execute()) {
 
 if (true && true && true && false && shouldnt_execute()) {
 }
+
+
+// Short-circuit with null dereference: must not crash
+var p = null
+var and_result = false && p.method()
+assert_equal(and_result, false)
+
+var or_result = true || p.method()
+assert_equal(or_result, true)
+
+// Chained short-circuit with null
+var chained_and = false && true && p.method()
+assert_equal(chained_and, false)
+
+var chained_or = true || false || p.method()
+assert_equal(chained_or, true)
