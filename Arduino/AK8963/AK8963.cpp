@@ -94,22 +94,69 @@ bool AK8963::getDataOverrun() {
 
 // H* registers
 void AK8963::getHeading(int16_t *x, int16_t *y, int16_t *z) {
+    // Step 1: Wait for ST1.DRDY (data ready) before reading measurement data.
+    // Per the AK8963 datasheet, data registers are only valid when DRDY is set.
+    uint8_t st1;
+    do {
+        I2Cdev::readByte(devAddr, AK8963_RA_ST1, &st1);
+    } while (!(st1 & 0x01));
+
+    // Step 2: Read 6 bytes of measurement data (HXL..HZH).
     I2Cdev::readBytes(devAddr, AK8963_RA_HXL, 6, buffer);
     *x = (((int16_t)buffer[1]) << 8) | buffer[0];
     *y = (((int16_t)buffer[3]) << 8) | buffer[2];
     *z = (((int16_t)buffer[5]) << 8) | buffer[4];
+
+    // Step 3: Read ST2 to check HOFL (overflow) and release the data register
+    // lock.  The datasheet mandates reading ST2 after the data registers;
+    // skipping it prevents subsequent measurements from updating.
+    uint8_t st2;
+    I2Cdev::readByte(devAddr, AK8963_RA_ST2, &st2);
 }
 int16_t AK8963::getHeadingX() {
+    // Wait for ST1.DRDY before reading measurement data.
+    uint8_t st1;
+    do {
+        I2Cdev::readByte(devAddr, AK8963_RA_ST1, &st1);
+    } while (!(st1 & 0x01));
+
     I2Cdev::readBytes(devAddr, AK8963_RA_HXL, 2, buffer);
-    return (((int16_t)buffer[1]) << 8) | buffer[0];
+    int16_t val = (((int16_t)buffer[1]) << 8) | buffer[0];
+
+    // Read ST2 to release the data register lock for subsequent measurements.
+    uint8_t st2;
+    I2Cdev::readByte(devAddr, AK8963_RA_ST2, &st2);
+    return val;
 }
 int16_t AK8963::getHeadingY() {
+    // Wait for ST1.DRDY before reading measurement data.
+    uint8_t st1;
+    do {
+        I2Cdev::readByte(devAddr, AK8963_RA_ST1, &st1);
+    } while (!(st1 & 0x01));
+
     I2Cdev::readBytes(devAddr, AK8963_RA_HYL, 2, buffer);
-    return (((int16_t)buffer[1]) << 8) | buffer[0];
+    int16_t val = (((int16_t)buffer[1]) << 8) | buffer[0];
+
+    // Read ST2 to release the data register lock for subsequent measurements.
+    uint8_t st2;
+    I2Cdev::readByte(devAddr, AK8963_RA_ST2, &st2);
+    return val;
 }
 int16_t AK8963::getHeadingZ() {
+    // Wait for ST1.DRDY before reading measurement data.
+    uint8_t st1;
+    do {
+        I2Cdev::readByte(devAddr, AK8963_RA_ST1, &st1);
+    } while (!(st1 & 0x01));
+
     I2Cdev::readBytes(devAddr, AK8963_RA_HZL, 2, buffer);
-    return (((int16_t)buffer[1]) << 8) | buffer[0];
+    int16_t val = (((int16_t)buffer[1]) << 8) | buffer[0];
+
+    // Read ST2 to release the data register lock for subsequent measurements.
+    uint8_t st2;
+    I2Cdev::readByte(devAddr, AK8963_RA_ST2, &st2);
+    return val;
 }
 
 // ST2 register
