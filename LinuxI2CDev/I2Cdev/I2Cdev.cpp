@@ -1,4 +1,4 @@
-// I2Cdev library collection - Main I2C device class
+// I2Cdev library collection - Main I2C device class (Linux /dev/i2c-* port)
 // Abstracts bit and byte I2C R/W functions into a convenient class
 // 2013-06-05 by Jeff Rowberg <jeff@rowberg.net>
 //
@@ -56,21 +56,34 @@ THE SOFTWARE.
 #include <sys/ioctl.h>
 #include <linux/i2c-dev.h>
 
-static const char* i2cDev = NULL;
-/** Default constructor.
- */
-I2Cdev::I2Cdev() {
+/** Default constructor. Device path must be set via initialize() before use. */
+I2Cdev::I2Cdev() : readTimeout(I2CDEV_DEFAULT_READ_TIMEOUT), devPath(NULL) {
 }
 
-void I2Cdev::initialize(const char* devPath) {
-	i2cDev = devPath;
+/** Construct an I2Cdev bound to the given device path.
+ * @param devPath Path to the I2C device file, e.g. "/dev/i2c-1"
+ */
+I2Cdev::I2Cdev(const char* devPath) : readTimeout(I2CDEV_DEFAULT_READ_TIMEOUT), devPath(devPath) {
 }
+
+/** Set or change the I2C device path for this instance.
+ * @param devPath Path to the I2C device file
+ */
+void I2Cdev::initialize(const char* devPath) {
+    this->devPath = devPath;
+}
+
+/** Get the current device path. */
+const char* I2Cdev::getDevPath() const {
+    return devPath;
+}
+
 /** Read a single bit from an 8-bit device register.
  * @param devAddr I2C slave device address
  * @param regAddr Register regAddr to read from
  * @param bitNum Bit position to read (0-7)
  * @param data Container for single bit value
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Status of read operation (true = success)
  */
 int8_t I2Cdev::readBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t *data, uint16_t timeout) {
@@ -85,7 +98,7 @@ int8_t I2Cdev::readBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t
  * @param regAddr Register regAddr to read from
  * @param bitNum Bit position to read (0-15)
  * @param data Container for single bit value
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Status of read operation (true = success)
  */
 int8_t I2Cdev::readBitW(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint16_t *data, uint16_t timeout) {
@@ -101,7 +114,7 @@ int8_t I2Cdev::readBitW(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint16
  * @param bitStart First bit position to read (0-7)
  * @param length Number of bits to read (not more than 8)
  * @param data Container for right-aligned value (i.e. '101' read from any bitStart position will equal 0x05)
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Status of read operation (true = success)
  */
 int8_t I2Cdev::readBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint8_t length, uint8_t *data, uint16_t timeout) {
@@ -126,7 +139,7 @@ int8_t I2Cdev::readBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint
  * @param bitStart First bit position to read (0-15)
  * @param length Number of bits to read (not more than 16)
  * @param data Container for right-aligned value (i.e. '101' read from any bitStart position will equal 0x05)
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Status of read operation (1 = success, 0 = failure, -1 = timeout)
  */
 int8_t I2Cdev::readBitsW(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint8_t length, uint16_t *data, uint16_t timeout) {
@@ -150,7 +163,7 @@ int8_t I2Cdev::readBitsW(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uin
  * @param devAddr I2C slave device address
  * @param regAddr Register regAddr to read from
  * @param data Container for byte value read from device
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Status of read operation (true = success)
  */
 int8_t I2Cdev::readByte(uint8_t devAddr, uint8_t regAddr, uint8_t *data, uint16_t timeout) {
@@ -161,7 +174,7 @@ int8_t I2Cdev::readByte(uint8_t devAddr, uint8_t regAddr, uint8_t *data, uint16_
  * @param devAddr I2C slave device address
  * @param regAddr Register regAddr to read from
  * @param data Container for word value read from device
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Status of read operation (true = success)
  */
 int8_t I2Cdev::readWord(uint8_t devAddr, uint8_t regAddr, uint16_t *data, uint16_t timeout) {
@@ -173,13 +186,13 @@ int8_t I2Cdev::readWord(uint8_t devAddr, uint8_t regAddr, uint16_t *data, uint16
  * @param regAddr First register regAddr to read from
  * @param length Number of bytes to read
  * @param data Buffer to store read data in
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Number of bytes read (-1 indicates failure)
  */
 int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_t *data, uint16_t timeout) {
-    int fd = open(i2cDev, O_RDWR);
+    int fd = open(devPath, O_RDWR);
     if (fd < 0) {
-        fprintf(stderr, "Failed to open i2c device %s: %s\n", i2cDev, strerror(errno));
+        fprintf(stderr, "Failed to open i2c device %s: %s\n", devPath ? devPath : "(null)", strerror(errno));
         return -1;
     }
     if (ioctl(fd, I2C_SLAVE, (unsigned long) devAddr) < 0) {
@@ -207,7 +220,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
  * @param regAddr First register regAddr to read from
  * @param length Number of words to read
  * @param data Buffer to store read data in
- * @param timeout Optional read timeout in milliseconds (0 to disable, leave off to use default class value in I2Cdev::readTimeout)
+ * @param timeout Optional read timeout in milliseconds (0 to disable)
  * @return Number of words read (-1 indicates failure)
  */
 int8_t I2Cdev::readWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint16_t *data, uint16_t timeout) {
@@ -234,7 +247,7 @@ int8_t I2Cdev::readWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint1
  */
 bool I2Cdev::writeBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t data) {
     uint8_t b;
-    readByte(devAddr, regAddr, &b, I2Cdev::readTimeout);
+    readByte(devAddr, regAddr, &b, readTimeout);
     b = (data != 0) ? (b | (1 << bitNum)) : (b & ~(1 << bitNum));
     return writeByte(devAddr, regAddr, b);
 }
@@ -248,7 +261,7 @@ bool I2Cdev::writeBit(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint8_t 
  */
 bool I2Cdev::writeBitW(uint8_t devAddr, uint8_t regAddr, uint8_t bitNum, uint16_t data) {
     uint16_t w;
-    readWord(devAddr, regAddr, &w, I2Cdev::readTimeout);
+    readWord(devAddr, regAddr, &w, readTimeout);
     w = (data != 0) ? (w | (1 << bitNum)) : (w & ~(1 << bitNum));
     return writeWord(devAddr, regAddr, w);
 }
@@ -270,7 +283,7 @@ bool I2Cdev::writeBits(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint8
     // 10100011 original & ~mask
     // 10101011 masked | value
     uint8_t b;
-    if (readByte(devAddr, regAddr, &b, I2Cdev::readTimeout) != 0) {
+    if (readByte(devAddr, regAddr, &b, readTimeout) != 0) {
         uint8_t mask = ((1 << length) - 1) << (bitStart - length + 1);
         data <<= (bitStart - length + 1); // shift data into correct position
         data &= mask; // zero all non-important bits in data
@@ -299,7 +312,7 @@ bool I2Cdev::writeBitsW(uint8_t devAddr, uint8_t regAddr, uint8_t bitStart, uint
     // 1010001110010110 original & ~mask
     // 1010101110010110 masked | value
     uint16_t w;
-    if (readWord(devAddr, regAddr, &w, I2Cdev::readTimeout) != 0) {
+    if (readWord(devAddr, regAddr, &w, readTimeout) != 0) {
         uint16_t mask = ((1 << length) - 1) << (bitStart - length + 1);
         data <<= (bitStart - length + 1); // shift data into correct position
         data &= mask; // zero all non-important bits in data
@@ -339,15 +352,15 @@ bool I2Cdev::writeWord(uint8_t devAddr, uint8_t regAddr, uint16_t data) {
  * @return Status of operation (true = success)
  */
 bool I2Cdev::writeBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_t* data) {
-    int fd = open(i2cDev, O_RDWR);
+    int fd = open(devPath, O_RDWR);
     if (fd < 0) {
-        fprintf(stderr, "Failed to open i2c device %s: %s\n", i2cDev, strerror(errno));
-        return -1;
+        fprintf(stderr, "Failed to open i2c device %s: %s\n", devPath ? devPath : "(null)", strerror(errno));
+        return false;
     }
     if (ioctl(fd, I2C_SLAVE, (unsigned long) devAddr) < 0) {
         fprintf(stderr, "Failed to set i2c address to %u: %s\n", devAddr, strerror(errno));
         close(fd);
-        return -1;
+        return false;
     }
     uint16_t buff_length = length + 1;
     uint8_t buff[buff_length];
@@ -383,9 +396,3 @@ bool I2Cdev::writeWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint16
 
     return writeBytes(devAddr, regAddr, length * 2, buff);
 }
-
-/** Default timeout value for read operations.
- * Set this to 0 to disable timeout detection.
- */
-uint16_t I2Cdev::readTimeout = I2CDEV_DEFAULT_READ_TIMEOUT;
-
