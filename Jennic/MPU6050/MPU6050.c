@@ -115,7 +115,7 @@ uint8 MPU6050_testConnection() {
 uint8 MPU6050_getAuxVDDIOLevel() {
 	I2Cdev_readBit(MPU6050_devAddr, MPU6050_RA_YG_OFFS_TC,
 			MPU6050_TC_PWR_MODE_BIT, MPU6050_buffer);
-	return MPU6050_buffer[0];
+	return MPU6050_buffer[0] >> MPU6050_TC_PWR_MODE_BIT;
 }
 /** Set the auxiliary I2C supply voltage level.
  * When set to 1, the auxiliary I2C bus high logic level is VDD. When cleared to
@@ -2959,7 +2959,7 @@ void MPU6050_setDeviceID(uint8 id) {
 uint8 MPU6050_getOTPBankValid() {
 	I2Cdev_readBit(MPU6050_devAddr, MPU6050_RA_XG_OFFS_TC,
 			MPU6050_TC_OTP_BNK_VLD_BIT, MPU6050_buffer);
-	return MPU6050_buffer[0];
+	return MPU6050_buffer[0] >> MPU6050_TC_OTP_BNK_VLD_BIT;
 }
 void MPU6050_setOTPBankValid(bool enabled) {
 	I2Cdev_writeBit(MPU6050_devAddr, MPU6050_RA_XG_OFFS_TC,
