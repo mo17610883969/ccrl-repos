@@ -268,7 +268,14 @@ void HMC5883L::setMode(uint8_t newMode) {
  * @see HMC5883L_RA_DATAX_H
  */
 void HMC5883L::getHeading(int16_t *x, int16_t *y, int16_t *z) {
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    // verify that all 6 data bytes were actually read; on I2C failure readBytes
+    // returns -1 or a short count and the buffer would otherwise hold stale data
+    if (I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer) != 6) {
+        // report the device's documented invalid/overflow value (-4096) on every
+        // axis so the caller does not act on garbage data
+        *x = *y = *z = -4096;
+        return;
+    }
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     *x = (((int16_t)buffer[0]) << 8) | buffer[1];
     *y = (((int16_t)buffer[4]) << 8) | buffer[5];
@@ -281,7 +288,11 @@ void HMC5883L::getHeading(int16_t *x, int16_t *y, int16_t *z) {
 int16_t HMC5883L::getHeadingX() {
     // each axis read requires that ALL axis registers be read, even if only
     // one is used; this was not done ineffiently in the code by accident
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer) != 6) {
+        // I2C read failed (e.g. sensor offline or bus contention); return the
+        // device's documented invalid/overflow value (-4096) instead of garbage
+        return -4096;
+    }
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     return (((int16_t)buffer[0]) << 8) | buffer[1];
 }
@@ -292,7 +303,11 @@ int16_t HMC5883L::getHeadingX() {
 int16_t HMC5883L::getHeadingY() {
     // each axis read requires that ALL axis registers be read, even if only
     // one is used; this was not done ineffiently in the code by accident
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer) != 6) {
+        // I2C read failed (e.g. sensor offline or bus contention); return the
+        // device's documented invalid/overflow value (-4096) instead of garbage
+        return -4096;
+    }
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     return (((int16_t)buffer[4]) << 8) | buffer[5];
 }
@@ -303,7 +318,11 @@ int16_t HMC5883L::getHeadingY() {
 int16_t HMC5883L::getHeadingZ() {
     // each axis read requires that ALL axis registers be read, even if only
     // one is used; this was not done ineffiently in the code by accident
-    I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer);
+    if (I2Cdev::readBytes(devAddr, HMC5883L_RA_DATAX_H, 6, buffer) != 6) {
+        // I2C read failed (e.g. sensor offline or bus contention); return the
+        // device's documented invalid/overflow value (-4096) instead of garbage
+        return -4096;
+    }
     if (mode == HMC5883L_MODE_SINGLE) I2Cdev::writeByte(devAddr, HMC5883L_RA_MODE, HMC5883L_MODE_SINGLE << (HMC5883L_MODEREG_BIT - HMC5883L_MODEREG_LENGTH + 1));
     return (((int16_t)buffer[2]) << 8) | buffer[3];
 }
