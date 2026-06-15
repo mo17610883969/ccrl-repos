@@ -47,3 +47,13 @@ TEST_CASE("ambiguity between X => or, and => X", "[match implies]") {
     using T2 = match::or_t<test_m<0>, test_m<1>>;
     STATIC_REQUIRE(match::implies(T1{}, T2{}));
 }
+
+TEST_CASE("(X ∨ Y) => false is false", "[match implies]") {
+    using T = match::or_t<test_m<0>, test_m<1>>;
+    STATIC_REQUIRE(not match::implies(T{}, match::never));
+}
+
+TEST_CASE("(X ∧ Y) => true", "[match implies]") {
+    using T = match::and_t<test_m<0>, test_m<1>>;
+    STATIC_REQUIRE(match::implies(T{}, match::always));
+}

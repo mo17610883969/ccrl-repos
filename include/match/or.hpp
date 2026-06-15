@@ -60,6 +60,11 @@ template <matcher L, matcher R> struct or_t : bin_op_t<or_t, "or", L, R> {
                                                    or_t const &o) -> bool {
         return implies(m, o.lhs) or implies(m, o.rhs);
     }
+
+    [[nodiscard]] friend constexpr auto tag_invoke(implies_t, or_t const &,
+                                                   never_t) -> bool {
+        return true;
+    }
 };
 template <matcher L, matcher R> or_t(L, R) -> or_t<L, R>;
 

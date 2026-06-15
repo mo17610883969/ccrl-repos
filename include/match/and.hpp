@@ -72,6 +72,11 @@ template <matcher L, matcher R> struct and_t : bin_op_t<and_t, "and", L, R> {
                                                    M const &m) -> bool {
         return implies(a.lhs, m) or implies(a.rhs, m);
     }
+
+    [[nodiscard]] friend constexpr auto tag_invoke(implies_t, and_t const &,
+                                                   always_t) -> bool {
+        return true;
+    }
 };
 template <matcher L, matcher R> and_t(L, R) -> and_t<L, R>;
 

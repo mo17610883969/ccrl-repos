@@ -74,3 +74,14 @@ TEST_CASE("AND simplifies recursively", "[match simplify and]") {
     constexpr auto s = simplify(e);
     STATIC_REQUIRE(std::is_same_v<decltype(s), test_matcher const>);
 }
+
+TEST_CASE("all(M) identity: always & M -> M", "[match simplify and]") {
+    constexpr auto s = all(test_matcher{});
+    STATIC_REQUIRE(std::is_same_v<decltype(s), test_matcher const>);
+}
+
+TEST_CASE("all(M1, M2) with always identity", "[match simplify and]") {
+    constexpr auto s = all(test_m<0>{}, test_m<1>{});
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), and_t<test_m<0>, test_m<1>> const>);
+}

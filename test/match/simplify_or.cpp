@@ -74,3 +74,14 @@ TEST_CASE("OR simplifies recursively", "[match simplify or]") {
     constexpr auto s = simplify(e);
     STATIC_REQUIRE(std::is_same_v<decltype(s), test_matcher const>);
 }
+
+TEST_CASE("any(M) identity: never | M -> M", "[match simplify or]") {
+    constexpr auto s = any(test_matcher{});
+    STATIC_REQUIRE(std::is_same_v<decltype(s), test_matcher const>);
+}
+
+TEST_CASE("any(M1, M2) with never identity", "[match simplify or]") {
+    constexpr auto s = any(test_m<0>{}, test_m<1>{});
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), or_t<test_m<0>, test_m<1>> const>);
+}
