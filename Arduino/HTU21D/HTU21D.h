@@ -56,8 +56,9 @@ class HTU21D {
         void reset();
 
     private:
+        bool checkCRC8(uint8_t data[3]);
         uint8_t devAddr;
-        uint8_t buffer[2];
+        uint8_t buffer[3];
 };
 
 #endif /* _HTU21D_H_ */

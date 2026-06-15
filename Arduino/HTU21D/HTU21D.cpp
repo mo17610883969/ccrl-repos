@@ -31,7 +31,7 @@ THE SOFTWARE.
 */
 
 #include "HTU21D.h"
-
+#include <math.h>
 
 /** Default constructor, uses default I2C address.
  * @see HTU21D_DEFAULT_ADDRESS
@@ -59,32 +59,58 @@ bool HTU21D::testConnection() {
     return buffer[0] == 0x2;
 }
 
-/** Reads and returns the temperature, ignores the CRC field.
- * @return The measured temperature, or NaN if the operation failed.
+/** CRC-8 validation per HTU21D datasheet.
+ * Polynomial: x^8 + x^5 + x^4 + 1 (0x131, represented as 0x31 in 8-bit).
+ * Initial value: 0xFF.
+ * @param data Array of 3 bytes: MSB, LSB, CRC.
+ * @return True if CRC matches, false otherwise.
  */
-float HTU21D::getTemperature() {
-    // Ignore the CRC byte
-    uint16_t t = 0;
-    if (1!=I2Cdev::readWord(devAddr, HTU21D_RA_TEMPERATURE, &t)){
-        return NAN;
+bool HTU21D::checkCRC8(uint8_t data[3]) {
+    uint8_t crc = 0xFF;
+    for (uint8_t i = 0; i < 2; i++) {
+        crc ^= data[i];
+        for (uint8_t bit = 8; bit > 0; --bit) {
+            if (crc & 0x80)
+                crc = (crc << 1) ^ 0x31;
+            else
+                crc = (crc << 1);
+        }
     }
-    // clear the status bits (bit0 & bit1) and calculate the temperature 
-    // as per the formula in the datasheet
-    return ((float)(t&0xFFFC))*175.72/65536.0-46.85;
+    return crc == data[2];
 }
 
-/** Reads and returns the humidity, ignores the CRC field
- * @return The measured humidity, or NaN if the operation failed.
+/** Reads 3 bytes (MSB, LSB, CRC) and returns the temperature.
+ * Performs CRC-8 validation; returns NAN on failure.
+ * @return The measured temperature in degrees Celsius, or NAN on error.
  */
-float HTU21D::getHumidity() {
-    // Ignore the CRC byte
-    uint16_t t = 0;
-    if (1!=I2Cdev::readWord(devAddr, HTU21D_RA_HUMIDITY, &t)){
+float HTU21D::getTemperature() {
+    if (I2Cdev::readBytes(devAddr, HTU21D_RA_TEMPERATURE, 3, buffer) != 3) {
         return NAN;
     }
-    // clear the status bits (bit0 & bit1) and calculate the humidity 
-    // as per the formula in the datasheet
-    return ((float)(t&0xFFFC))*125.0/65536.0-6.0;
+    if (!checkCRC8(buffer)) {
+        return NAN;
+    }
+    // Combine MSB and LSB, clear the status bits (bit0 & bit1),
+    // then calculate temperature per the datasheet formula
+    uint16_t raw = ((uint16_t)buffer[0] << 8) | buffer[1];
+    return ((float)(raw & 0xFFFC)) * 175.72 / 65536.0 - 46.85;
+}
+
+/** Reads 3 bytes (MSB, LSB, CRC) and returns the humidity.
+ * Performs CRC-8 validation; returns NAN on failure.
+ * @return The measured relative humidity in %, or NAN on error.
+ */
+float HTU21D::getHumidity() {
+    if (I2Cdev::readBytes(devAddr, HTU21D_RA_HUMIDITY, 3, buffer) != 3) {
+        return NAN;
+    }
+    if (!checkCRC8(buffer)) {
+        return NAN;
+    }
+    // Combine MSB and LSB, clear the status bits (bit0 & bit1),
+    // then calculate humidity per the datasheet formula
+    uint16_t raw = ((uint16_t)buffer[0] << 8) | buffer[1];
+    return ((float)(raw & 0xFFFC)) * 125.0 / 65536.0 - 6.0;
 }
 
 /** Does a soft reset of the HTU21D
