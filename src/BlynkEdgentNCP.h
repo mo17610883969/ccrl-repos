@@ -546,13 +546,24 @@ bool rpc_mcu_reboot_impl() {
 
 void rpc_client_blynkVPinChange_impl(uint16_t vpin, rpc_buffer_t param)
 {
-    // NOTE: we could copy the buffer, but we use 0-copy instead
-    // But we need to 0-terminate it, overwriting the CRC8
-    param.data[param.length] = '\0';
+    // SAFE null-termination: the original 0-copy approach wrote '\0' at
+    // param.data[param.length], assuming the CRC8 byte occupies that position
+    // inside the NCP driver's receive buffer. When the payload fills the
+    // entire buffer, that write is one byte past the end — a heap/stack OOB.
+    //
+    // Fix: copy into a bounded stack buffer that guarantees room for the
+    // terminator. The memcpy cost (<=BLYNK_MAX_READBYTES) is negligible
+    // vs. UART I/O latency and eliminates the off-by-one overflow.
+    uint8_t safeBuf[BLYNK_MAX_READBYTES + 1];
+    const size_t copyLen = (param.length < BLYNK_MAX_READBYTES)
+                           ? param.length
+                           : BLYNK_MAX_READBYTES;
+    memcpy(safeBuf, param.data, copyLen);
+    safeBuf[copyLen] = '\0';
 
     // Call the relevant handler
     BlynkReq req = { vpin };
-    BlynkParam values(param.data, param.length);
+    BlynkParam values(safeBuf, copyLen);
     Blynk.callWriteHandler(req, values);
 }
 
