@@ -313,7 +313,7 @@ void SimpleTimer::disable(unsigned numTimer) {
 void SimpleTimer::enableAll() {
     // Enable all timers with a callback assigned (used)
     for (int i = 0; i < MAX_TIMERS; i++) {
-        if (isValidTimer(i) && timer[i].maxNumRuns == RUN_FOREVER) {
+        if (isValidTimer(i)) {
             timer[i].enabled = true;
         }
     }
@@ -322,7 +322,7 @@ void SimpleTimer::enableAll() {
 void SimpleTimer::disableAll() {
     // Disable all timers with a callback assigned (used)
     for (int i = 0; i < MAX_TIMERS; i++) {
-        if (isValidTimer(i) && timer[i].maxNumRuns == RUN_FOREVER) {
+        if (isValidTimer(i)) {
             timer[i].enabled = false;
         }
     }
