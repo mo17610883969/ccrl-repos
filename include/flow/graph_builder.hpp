@@ -165,9 +165,9 @@ struct graph_builder {
             }
         }
 
-        using span_t =
-            stdx::span<typename Graph::key_type const, Graph::capacity()>;
-        return {Output{span_t{ordered_list}}, g};
+        return {Output{stdx::span<typename Graph::key_type const>{
+                    std::cbegin(ordered_list), std::cend(ordered_list)}},
+                g};
     }
 
     [[noreturn]] constexpr static auto diagnose_cycle(auto edges) {

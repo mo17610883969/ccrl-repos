@@ -66,9 +66,9 @@ struct func_list {
         return {fp, name};
     }
 
-    constexpr explicit(true)
-        func_list(stdx::span<node_t const, NumSteps> steps) {
-        std::copy(std::cbegin(steps), std::cend(steps), std::begin(nodes));
+    constexpr explicit(true) func_list(stdx::span<node_t const> steps) {
+        auto const count = std::min(steps.size(), nodes.size());
+        std::copy_n(std::cbegin(steps), count, std::begin(nodes));
     }
 
     template <fp_t... Fs>
