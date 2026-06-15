@@ -423,7 +423,11 @@ void BlinkerProtocol::autoFormatData(const String & key, const String & jsonValu
         
         String _data;
 
-        if (STRING_contains_string(STRING_format(_sendBuf), key))
+        String _key_search = BLINKER_F("\"");
+        _key_search += key;
+        _key_search += BLINKER_F("\"");
+
+        if (STRING_contains_string(STRING_format(_sendBuf), _key_search))
         {
 
             // DynamicJsonBuffer jsonSendBuffer;
