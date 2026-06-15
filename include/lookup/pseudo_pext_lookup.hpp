@@ -122,7 +122,11 @@ constexpr auto count_duplicates(std::array<T, S> keys) -> std::size_t {
     return dups;
 }
 
-/// count the length of the longest run of identical values (n)
+/// count the longest run of *duplicate* values, expressed as the number of
+/// collisions in that run, i.e. (longest run length - 1). Returns 0 when all
+/// values are distinct, and likewise for S == 0 and S == 1 (a lone value
+/// cannot collide). Callers turn this into an actual search/scan length by
+/// adding 1 (see make() and the budget check in calc_pseudo_pext_mask).
 template <typename T, std::size_t S>
 constexpr auto count_longest_run(std::array<T, S> keys) -> std::size_t {
     std::sort(keys.begin(), keys.end());
@@ -245,7 +249,12 @@ constexpr auto calc_pseudo_pext_mask(std::array<entry<T, V>, S> const &pairs,
     while (max_search_len > 1 && std::popcount(mask) > 4) {
         auto try_mask = remove_cheapest_bit(mask, keys);
         auto current_longest_run = count_longest_run(with_mask(try_mask, keys));
-        if (current_longest_run <= max_search_len) {
+        // count_longest_run yields a collision count (longest run length - 1).
+        // The actual worst-case search length is that value + 1 -- the same +1
+        // that make() applies when deriving search_len. Compare the search
+        // length (not the raw collision count) against the budget so we never
+        // accept a mask whose worst bucket would exceed max_search_len.
+        if (current_longest_run + 1 <= max_search_len) {
             mask = try_mask;
             prev_longest_run = current_longest_run;
         } else {
