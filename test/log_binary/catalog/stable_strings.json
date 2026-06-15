@@ -1,0 +1,29 @@
+{
+    "messages": [
+        {
+            "msg": "An old string that can't be reused",
+            "type": "msg",
+            "arg_types": [],
+            "arg_count": 0,
+            "id": 0
+        },
+        {
+            "msg": "Zero arguments",
+            "type": "msg",
+            "arg_types": [],
+            "arg_count": 0,
+            "id": 42
+        }
+    ],
+    "modules": [
+        {
+            "string": "old_stable",
+            "id": 42
+        },
+        {
+            "string": "fixed",
+            "id": 17
+        }
+    ],
+    "extra_key": "extra_value"
+}
