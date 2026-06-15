@@ -68,7 +68,11 @@ struct Converter<MsgPackExtension> : private detail::VariantAttorney {
       sizeBytes = 1;
     }
 
-    auto str = resources->createString(src.size() + 2 + sizeBytes);
+    size_t totalSize = src.size() + 2 + sizeBytes;
+    if (totalSize < src.size())  // integer overflow
+      return false;
+
+    auto str = resources->createString(totalSize);
     if (!str)
       return false;
 
