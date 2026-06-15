@@ -12,6 +12,33 @@ using pseudo_pext_indirect_2 = lookup::pseudo_pext_lookup<true, 2>;
 using pseudo_pext_indirect_3 = lookup::pseudo_pext_lookup<true, 3>;
 using pseudo_pext_indirect_4 = lookup::pseudo_pext_lookup<true, 4>;
 
+TEST_CASE("count_longest_run boundary cases", "[pseudo pext lookup]") {
+    // S=0: empty array → 0
+    STATIC_REQUIRE(lookup::detail::count_longest_run(std::array<int, 0>{}) ==
+                   0);
+
+    // S=1: single element → run of 1
+    STATIC_REQUIRE(lookup::detail::count_longest_run(std::array{42}) == 1);
+
+    // S=2: two distinct → run of 1
+    STATIC_REQUIRE(lookup::detail::count_longest_run(std::array{1, 2}) == 1);
+
+    // S=2: two identical → run of 2
+    STATIC_REQUIRE(lookup::detail::count_longest_run(std::array{7, 7}) == 2);
+
+    // run of 3
+    STATIC_REQUIRE(lookup::detail::count_longest_run(std::array{1, 1, 1}) ==
+                   3);
+
+    // mixed: longest run is 3 (the 5s)
+    STATIC_REQUIRE(lookup::detail::count_longest_run(
+                       std::array{1, 5, 5, 5, 9, 9}) == 3);
+
+    // all identical
+    STATIC_REQUIRE(
+        lookup::detail::count_longest_run(std::array{4, 4, 4, 4}) == 4);
+}
+
 TEMPLATE_TEST_CASE("lookup with some entries", "[pseudo pext lookup]",
                    pseudo_pext_direct, pseudo_pext_indirect_1,
                    pseudo_pext_indirect_2, pseudo_pext_indirect_3,
@@ -25,6 +52,20 @@ TEMPLATE_TEST_CASE("lookup with some entries", "[pseudo pext lookup]",
     CHECK(lookup[54] == 1);
     CHECK(lookup[324] == 2);
     CHECK(lookup[64] == 3);
+}
+
+TEMPLATE_TEST_CASE("lookup with a single entry", "[pseudo pext lookup]",
+                   pseudo_pext_direct, pseudo_pext_indirect_1,
+                   pseudo_pext_indirect_2, pseudo_pext_indirect_3,
+                   pseudo_pext_indirect_4) {
+    constexpr auto lookup =
+        TestType::make(CX_VALUE(lookup::input<std::uint32_t, int, 1>{
+            0, std::array{lookup::entry{42u, 99}}}));
+
+    CHECK(lookup[42] == 99);
+    CHECK(lookup[0] == 0);
+    CHECK(lookup[41] == 0);
+    CHECK(lookup[43] == 0);
 }
 
 TEMPLATE_TEST_CASE("lookup with no entries", "[pseudo pext lookup]",

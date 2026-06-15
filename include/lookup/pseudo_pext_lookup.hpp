@@ -99,9 +99,16 @@ template <typename T> struct pseudo_pext_t {
         gap_bits = static_cast<std::size_t>(t_digits - num_bits_to_extract -
                                             left_padding);
         coefficient = compute_pack_coefficient<T>(gap_bits, mask);
-        auto const final_mask_msb =
-            static_cast<std::size_t>(num_bits_to_extract - 1);
-        final_mask = stdx::bit_mask<T>(final_mask_msb);
+
+        if (num_bits_to_extract == 0) {
+            // mask=0: no bits to extract, result is always 0.
+            // avoid bit_mask<T>(SIZE_MAX) which would be UB.
+            final_mask = T{0};
+        } else {
+            auto const final_mask_msb =
+                static_cast<std::size_t>(num_bits_to_extract - 1);
+            final_mask = stdx::bit_mask<T>(final_mask_msb);
+        }
     }
 
     [[nodiscard]] constexpr auto operator()(T value) const -> T {
@@ -122,35 +129,31 @@ constexpr auto count_duplicates(std::array<T, S> keys) -> std::size_t {
     return dups;
 }
 
-/// count the length of the longest run of identical values (n)
+/// count the length of the longest run of identical values (n log n)
+///
+/// Returns 0 for an empty array. For any non-empty array, returns at least 1
+/// (a single element is a run of length 1).
 template <typename T, std::size_t S>
 constexpr auto count_longest_run(std::array<T, S> keys) -> std::size_t {
-    std::sort(keys.begin(), keys.end());
+    if constexpr (S == 0) {
+        return 0;
+    } else {
+        std::sort(keys.begin(), keys.end());
 
-    auto longest_run = std::size_t{};
-    auto current_run = std::size_t{};
-
-    if (S > 0) {
-        T prev_value = keys[0];
+        auto longest_run = std::size_t{1};
+        auto current_run = std::size_t{1};
 
         for (auto i = std::size_t{1}; i < S; i++) {
-            T const curr_value = keys[i];
-
-            if (curr_value == prev_value) {
-                current_run++;
+            if (keys[i] == keys[i - 1]) {
+                ++current_run;
+                longest_run = std::max(longest_run, current_run);
+            } else {
+                current_run = 1;
             }
-
-            longest_run = std::max(longest_run, current_run);
-
-            if (curr_value != prev_value) {
-                current_run = 0;
-            }
-
-            prev_value = curr_value;
         }
-    }
 
-    return longest_run;
+        return longest_run;
+    }
 }
 
 template <typename T, std::size_t S>
@@ -241,7 +244,12 @@ constexpr auto calc_pseudo_pext_mask(std::array<entry<T, V>, S> const &pairs,
     // from the mask cuts intermediate table size in half, but risks more
     // collisions. try to remove the most number of bits from the mask while
     // staying under the max search length.
-    auto prev_longest_run = std::size_t{};
+    //
+    // after phase 1, all keys are unique under `mask`, so the longest run
+    // is 1. this is the correct initial value for prev_longest_run: if the
+    // while loop exits on the first iteration (removing any bit exceeds
+    // max_search_len), we return the phase-1 mask with run length 1.
+    auto prev_longest_run = std::size_t{1};
     while (max_search_len > 1 && std::popcount(mask) > 4) {
         auto try_mask = remove_cheapest_bit(mask, keys);
         auto current_longest_run = count_longest_run(with_mask(try_mask, keys));
@@ -361,7 +369,7 @@ struct pseudo_pext_lookup {
             detail::calc_pseudo_pext_mask(input.entries, MaxSearchLen);
 
         constexpr auto mask = std::get<0>(mask_and_search);
-        constexpr auto search_len = std::get<1>(mask_and_search) + 1;
+        constexpr auto search_len = std::get<1>(mask_and_search);
 
         using search_len_t = smuggler<search_len>;
 
