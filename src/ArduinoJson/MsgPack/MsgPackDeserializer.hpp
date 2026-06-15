@@ -90,8 +90,11 @@ class MsgPackDeserializer {
     }
 
     if (code <= 0x7f || code >= 0xe0) {  // fixint
-      if (allowValue)
-        VariantImpl::setInteger(static_cast<int8_t>(code), variant, resources_);
+      if (allowValue) {
+        if (!VariantImpl::setInteger(static_cast<int8_t>(code), variant,
+                                     resources_))
+          return DeserializationError::NoMemory;
+      }
       return DeserializationError::Ok;
     }
 
@@ -257,9 +260,10 @@ class MsgPackDeserializer {
       return err;
 
     fixEndianness(value);
-    VariantImpl::setFloat(value, variant, resources_);
-
-    return DeserializationError::Ok;
+    if (VariantImpl::setFloat(value, variant, resources_))
+      return DeserializationError::Ok;
+    else
+      return DeserializationError::NoMemory;
   }
 
   template <typename T>
@@ -293,9 +297,10 @@ class MsgPackDeserializer {
 
     doubleToFloat(i, o);
     fixEndianness(value);
-    VariantImpl::setFloat(value, variant, resources_);
-
-    return DeserializationError::Ok;
+    if (VariantImpl::setFloat(value, variant, resources_))
+      return DeserializationError::Ok;
+    else
+      return DeserializationError::NoMemory;
   }
 
   DeserializationError::Code readString(VariantData* variant, size_t n) {
