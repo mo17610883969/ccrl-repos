@@ -4,6 +4,7 @@
 
 #include <stdx/ct_string.hpp>
 #include <stdx/cx_vector.hpp>
+#include <stdx/panic.hpp>
 #include <stdx/span.hpp>
 
 #include <array>
@@ -38,7 +39,21 @@ struct impl {
     }
 
   private:
+    // step_forward/step_backward index into _forward_steps/_backward_steps
+    // using next_step. Their precondition (next_step in range) is currently
+    // guaranteed only by go(): can_continue<dir>() gates the main loop and the
+    // resume condition gates the in-flight step. That coupling is implicit and
+    // non-local, so a future change to go() or a new caller could index out of
+    // bounds and call through a garbage function pointer. Check the
+    // precondition here so a violation fails fast via the configured panic
+    // handler (and is ill-formed during constant evaluation) instead of being
+    // silent undefined behavior.
     constexpr auto step_forward() -> status {
+        using namespace stdx::literals;
+        if (next_step >= _forward_steps.size()) {
+            stdx::panic<"seq::impl::step_forward called with next_step out of "
+                        "range (sequence already at the end)"_cts>();
+        }
         if (_forward_steps[next_step]() == status::NOT_DONE) {
             return status::NOT_DONE;
         }
@@ -47,6 +62,13 @@ struct impl {
     }
 
     constexpr auto step_backward() -> status {
+        using namespace stdx::literals;
+        // next_step is unsigned: when it is 0, next_step - 1 wraps to SIZE_MAX
+        // and the index below is wildly out of bounds.
+        if (next_step == 0) {
+            stdx::panic<"seq::impl::step_backward called with next_step == 0 "
+                        "(sequence already at the start)"_cts>();
+        }
         if (_backward_steps[next_step - 1]() == status::NOT_DONE) {
             return status::NOT_DONE;
         }
