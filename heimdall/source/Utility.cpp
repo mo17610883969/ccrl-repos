@@ -71,7 +71,7 @@ NumberParsingStatus Utility::ParseUnsignedInt(unsigned int &uintValue, const cha
 	{
 		return kNumberParsingStatusInconvertible;
 	}
-	else if (errno == ERANGE || ulongValue > INT_MAX)
+	else if (errno == ERANGE || ulongValue > UINT_MAX)
 	{
 		uintValue = UINT_MAX;
 		return (kNumberParsingStatusRangeError);
