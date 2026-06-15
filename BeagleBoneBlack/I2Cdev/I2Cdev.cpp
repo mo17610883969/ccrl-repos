@@ -181,6 +181,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
     if (ioctl(fd, I2C_SLAVE, devAddr) < 0)
     {
         fprintf(stderr, "Failed to access slave at %u address. %s\n", regAddr, strerror(errno));
+        close(fd);
         return -1;
     }
 
@@ -189,6 +190,8 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
         char error_msg[sizeof(WRITE_ERROR_MSG) + sizeof(path_)] = WRITE_ERROR_MSG;
 
         perror(strcat(error_msg, path_));
+        close(fd);
+        return -1;
     }
 
     if (read(fd, data, length) != length)
@@ -196,6 +199,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
         char error_msg[sizeof(READ_ERROR_MSG) + sizeof(path_)] = READ_ERROR_MSG;
 
         perror(strcat(error_msg, path_));
+        close(fd);
         return -1;
     }
 
@@ -368,6 +372,7 @@ bool I2Cdev::writeBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_
     if (ioctl(fd, I2C_SLAVE, devAddr) < 0)
     {
         fprintf(stderr, "Failed to access slave at %u address. %s\n", regAddr, strerror(errno));
+        close(fd);
         return false;
     }
 
@@ -382,6 +387,7 @@ bool I2Cdev::writeBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_
         char error_msg[sizeof(WRITE_ERROR_MSG) + sizeof(path_)] = WRITE_ERROR_MSG;
 
         perror(strcat(error_msg, path_));
+        close(fd);
         return false;
     }
 
