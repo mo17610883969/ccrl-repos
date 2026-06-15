@@ -305,7 +305,9 @@ bool BridgeManager::InitialiseProtocol(void)
 
 	if (!SendBulkTransfer(dataBuffer, 4, 1000))
 	{
-		Interface::PrintError("Failed to send handshake!");
+		Interface::PrintError("Failed to send handshake!\n");
+		Interface::PrintError("Protocol initialisation failed!\n\n");
+		return (false);
 	}
 
 	// Expect "LOKE"
