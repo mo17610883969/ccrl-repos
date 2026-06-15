@@ -35,10 +35,11 @@ public:
       return 1;
     }
 
-    virtual void flush() {
+    virtual int flush() {
       for (int i=0; i<_streamsQty; i++) {
-        return _streams[i]->flush();
+        _streams[i]->flush();
       }
+      return 0;
     }
 
     /*
