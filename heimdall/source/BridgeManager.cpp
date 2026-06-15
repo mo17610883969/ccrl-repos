@@ -331,7 +331,7 @@ bool BridgeManager::InitialiseProtocol(void)
 		else
 		{
 			if (verbose)
-				Interface::PrintError("Expected: \"LOKE\"\nReceived: \"%s\"\n", dataBuffer);
+				Interface::PrintError("Expected: \"LOKE\"\nReceived: \"%.*s\"\n", dataTransferred, dataBuffer);
 
 			Interface::PrintError("Unexpected handshake response!\n");
 		}
