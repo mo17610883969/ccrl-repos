@@ -320,30 +320,51 @@ static PitData *getPitData(BridgeManager *bridgeManager, FILE *pitFile, bool rep
 		// Load the local pit file into memory.
 
 		FileSeek(pitFile, 0, SEEK_END);
-		unsigned int localPitFileSize = (unsigned int)FileTell(pitFile);
+		long long localPitFileSizeLL = (long long)FileTell(pitFile);
 		FileRewind(pitFile);
 
-		unsigned char *pitFileBuffer = new unsigned char[localPitFileSize];
-		memset(pitFileBuffer, 0, localPitFileSize);
-
-		int dataRead = fread(pitFileBuffer, 1, localPitFileSize, pitFile);
-
-		if (dataRead > 0)
+		if (localPitFileSizeLL <= 0)
 		{
-			FileRewind(pitFile);
-
-			localPitData = new PitData();
-			localPitData->Unpack(pitFileBuffer);
-
-			delete [] pitFileBuffer;
+			Interface::PrintError("Failed to determine PIT file size (reported %lld bytes).\n", localPitFileSizeLL);
+			return (nullptr);
 		}
-		else
-		{
-			Interface::PrintError("Failed to read PIT file.\n");
 
+		unsigned int localPitFileSize = (unsigned int)localPitFileSizeLL;
+		unsigned char *pitFileBuffer = new unsigned char[localPitFileSize];
+
+		// Use a read loop to handle short reads (common on network filesystems: NFS, SMB, etc.)
+		unsigned int totalRead = 0;
+		while (totalRead < localPitFileSize)
+		{
+			size_t bytesRead = fread(pitFileBuffer + totalRead, 1, localPitFileSize - totalRead, pitFile);
+
+			if (bytesRead == 0)
+			{
+				if (feof(pitFile))
+					Interface::PrintError("Unexpected end of PIT file (read %u of %u bytes). "
+						"The file may be on a network filesystem with caching issues.\n", totalRead, localPitFileSize);
+				else
+					Interface::PrintError("Failed to read PIT file (read %u of %u bytes).\n", totalRead, localPitFileSize);
+
+				delete [] pitFileBuffer;
+				return (nullptr);
+			}
+
+			totalRead += (unsigned int)bytesRead;
+		}
+
+		FileRewind(pitFile);
+
+		localPitData = new PitData();
+		if (!localPitData->Unpack(pitFileBuffer))
+		{
+			Interface::PrintError("Failed to parse PIT file (invalid magic or corrupt data).\n");
+			delete localPitData;
 			delete [] pitFileBuffer;
 			return (nullptr);
 		}
+
+		delete [] pitFileBuffer;
 	}
 
 	if (repartition)

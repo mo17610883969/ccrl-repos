@@ -134,16 +134,52 @@ int PrintPitAction::Execute(int argc, char **argv)
 		// Print PIT from file; there's no need for a BridgeManager.
 
 		FileSeek(localPitFile, 0, SEEK_END);
-		unsigned int localPitFileSize = (unsigned int)FileTell(localPitFile);
+		long long localPitFileSizeLL = (long long)FileTell(localPitFile);
 		FileRewind(localPitFile);
+
+		if (localPitFileSizeLL <= 0)
+		{
+			Interface::PrintError("Failed to determine PIT file size (reported %lld bytes).\n", localPitFileSizeLL);
+			FileClose(localPitFile);
+			return (1);
+		}
+
+		unsigned int localPitFileSize = (unsigned int)localPitFileSizeLL;
 
 		// Load the local pit file into memory.
 		unsigned char *pitFileBuffer = new unsigned char[localPitFileSize];
-		(void)fread(pitFileBuffer, 1, localPitFileSize, localPitFile);
+
+		// Use a read loop to handle short reads (common on network filesystems: NFS, SMB, etc.)
+		unsigned int totalRead = 0;
+		while (totalRead < localPitFileSize)
+		{
+			size_t bytesRead = fread(pitFileBuffer + totalRead, 1, localPitFileSize - totalRead, localPitFile);
+
+			if (bytesRead == 0)
+			{
+				if (feof(localPitFile))
+					Interface::PrintError("Unexpected end of PIT file (read %u of %u bytes). "
+						"The file may be on a network filesystem with caching issues.\n", totalRead, localPitFileSize);
+				else
+					Interface::PrintError("Failed to read PIT file (read %u of %u bytes).\n", totalRead, localPitFileSize);
+
+				delete [] pitFileBuffer;
+				FileClose(localPitFile);
+				return (1);
+			}
+
+			totalRead += (unsigned int)bytesRead;
+		}
 		FileClose(localPitFile);
 
 		PitData *pitData = new PitData();
-		pitData->Unpack(pitFileBuffer);
+		if (!pitData->Unpack(pitFileBuffer))
+		{
+			Interface::PrintError("Failed to parse PIT file (invalid magic or corrupt data).\n");
+			delete pitData;
+			delete [] pitFileBuffer;
+			return (1);
+		}
 
 		delete [] pitFileBuffer;
 

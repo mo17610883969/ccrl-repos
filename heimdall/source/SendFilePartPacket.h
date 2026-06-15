@@ -44,9 +44,22 @@ namespace Heimdall
 				unsigned int fileSize = (unsigned int)FileTell(file);
 				FileSeek(file, position, SEEK_SET);
 
-				// min(fileSize, size)
-				unsigned int bytesToRead = (fileSize < size) ? fileSize - position : size;
-				(void)fread(data, 1, bytesToRead, file);
+				// min(fileSize - position, size), with underflow guard
+				unsigned int bytesToRead;
+				if (position >= fileSize)
+					bytesToRead = 0;
+				else
+					bytesToRead = (fileSize - position < size) ? fileSize - position : size;
+
+				// Read loop to handle short reads on network filesystems (NFS, SMB, etc.)
+				unsigned int totalRead = 0;
+				while (totalRead < bytesToRead)
+				{
+					size_t n = fread(data + totalRead, 1, bytesToRead - totalRead, file);
+					if (n == 0)
+						break; // Short read / error — remaining bytes stay zero from memset
+					totalRead += (unsigned int)n;
+				}
 			}
 
 			SendFilePartPacket(unsigned char *buffer, unsigned int size) : OutboundPacket(size)
