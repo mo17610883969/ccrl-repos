@@ -1,0 +1,15 @@
+= Compile-time Initialization and Build
+:revnumber: 0.1
+:revdate: Oct 18, 2023
+:source-highlighter: rouge
+:rouge-style: base16.solarized
+:source-language: c++
+:toc: left
+:mermaid-puppeteer-config: puppeteer_config.json
+
+include::intro.adoc[]
+include::flows.adoc[]
+include::logging.adoc[]
+include::interrupts.adoc[]
+include::match.adoc[]
+include::message.adoc[]
