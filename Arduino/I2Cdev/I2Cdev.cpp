@@ -232,7 +232,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
             // smaller chunks instead of all at once
             for (int k = 0; k < length; k += min((int)length, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->send(regAddr);
+                useWire->send(regAddr + k);
                 useWire->endTransmission();
                 useWire->requestFrom((uint8_t)devAddr, (uint8_t)min((int)length - k, I2CDEVLIB_WIRE_BUFFER_LENGTH));
                 for (; useWire->available() && (timeout == 0 || millis() - t1 < timeout); count++) {
@@ -252,7 +252,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
             // smaller chunks instead of all at once
             for (int k = 0; k < length; k += min((int)length, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->write(regAddr);
+                useWire->write(regAddr + k);
                 useWire->endTransmission();
                 useWire->requestFrom((uint8_t)devAddr, (uint8_t)min((int)length - k, I2CDEVLIB_WIRE_BUFFER_LENGTH));
                 for (; useWire->available() && (timeout == 0 || millis() - t1 < timeout); count++) {
@@ -272,7 +272,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
             // smaller chunks instead of all at once
             for (int k = 0; k < length; k += min((int)length, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->write(regAddr);
+                useWire->write(regAddr + k);
                 useWire->endTransmission();
                 useWire->requestFrom((uint8_t)devAddr, (uint8_t)min((int)length - k, I2CDEVLIB_WIRE_BUFFER_LENGTH));
                 for (; useWire->available() && (timeout == 0 || millis() - t1 < timeout); count++) {
@@ -344,10 +344,10 @@ int8_t I2Cdev::readWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint1
             // smaller chunks instead of all at once
             for (uint8_t k = 0; k < length * 2; k += min(length * 2, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->send(regAddr);
+                useWire->send(regAddr + k / 2);
                 useWire->endTransmission();
-                useWire->requestFrom(devAddr, (uint8_t)(length * 2)); // length=words, this wants bytes
-    
+                useWire->requestFrom(devAddr, (uint8_t)min((int)(length * 2 - k), I2CDEVLIB_WIRE_BUFFER_LENGTH));
+
                 bool msb = true; // starts with MSB, then LSB
                 for (; useWire->available() && count < length && (timeout == 0 || millis() - t1 < timeout);) {
                     if (msb) {
@@ -368,16 +368,16 @@ int8_t I2Cdev::readWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint1
         #elif (ARDUINO == 100)
             // Arduino v1.0.0, Wire library
             // Adds standardized write() and read() stream methods instead of send() and receive()
-    
+
             // I2C/TWI subsystem uses internal buffer that breaks with large data requests
             // so if user requests more than I2CDEVLIB_WIRE_BUFFER_LENGTH bytes, we have to do it in
             // smaller chunks instead of all at once
             for (uint8_t k = 0; k < length * 2; k += min(length * 2, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->write(regAddr);
+                useWire->write(regAddr + k / 2);
                 useWire->endTransmission();
-                useWire->requestFrom(devAddr, (uint8_t)(length * 2)); // length=words, this wants bytes
-    
+                useWire->requestFrom(devAddr, (uint8_t)min((int)(length * 2 - k), I2CDEVLIB_WIRE_BUFFER_LENGTH));
+
                 bool msb = true; // starts with MSB, then LSB
                 for (; useWire->available() && count < length && (timeout == 0 || millis() - t1 < timeout);) {
                     if (msb) {
@@ -404,10 +404,10 @@ int8_t I2Cdev::readWords(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint1
             // smaller chunks instead of all at once
             for (uint8_t k = 0; k < length * 2; k += min(length * 2, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->write(regAddr);
+                useWire->write(regAddr + k / 2);
                 useWire->endTransmission();
-                useWire->requestFrom(devAddr, (uint8_t)(length * 2)); // length=words, this wants bytes
-        
+                useWire->requestFrom(devAddr, (uint8_t)min((int)(length * 2 - k), I2CDEVLIB_WIRE_BUFFER_LENGTH));
+
                 bool msb = true; // starts with MSB, then LSB
                 for (; useWire->available() && count < length && (timeout == 0 || millis() - t1 < timeout);) {
                     if (msb) {
