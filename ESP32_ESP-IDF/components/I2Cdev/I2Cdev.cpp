@@ -127,6 +127,8 @@ int8_t I2Cdev::readByte(uint8_t devAddr, uint8_t regAddr, uint8_t *data, uint16_
  * @return I2C_TransferReturn_TypeDef http://downloads.energymicro.com/documentation/doxygen/group__I2C.html
  */
 int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_t *data, uint16_t timeout) {
+	if (length == 0) return 0;
+
 	i2c_cmd_handle_t cmd;
 	SelectRegister(devAddr, regAddr);
 
@@ -237,6 +239,8 @@ bool I2Cdev::writeByte(uint8_t devAddr, uint8_t regAddr, uint8_t data) {
  * @return Status of operation (true = success)
  */
 bool I2Cdev::writeBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8_t *data){
+	if (length == 0) return true;
+
 	i2c_cmd_handle_t cmd;
 
 	cmd = i2c_cmd_link_create();
