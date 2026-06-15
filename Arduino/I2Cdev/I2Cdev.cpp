@@ -232,7 +232,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
             // smaller chunks instead of all at once
             for (int k = 0; k < length; k += min((int)length, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->send(regAddr);
+                useWire->send(regAddr + k);
                 useWire->endTransmission();
                 useWire->requestFrom((uint8_t)devAddr, (uint8_t)min((int)length - k, I2CDEVLIB_WIRE_BUFFER_LENGTH));
                 for (; useWire->available() && (timeout == 0 || millis() - t1 < timeout); count++) {
@@ -252,7 +252,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
             // smaller chunks instead of all at once
             for (int k = 0; k < length; k += min((int)length, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->write(regAddr);
+                useWire->write(regAddr + k);
                 useWire->endTransmission();
                 useWire->requestFrom((uint8_t)devAddr, (uint8_t)min((int)length - k, I2CDEVLIB_WIRE_BUFFER_LENGTH));
                 for (; useWire->available() && (timeout == 0 || millis() - t1 < timeout); count++) {
@@ -272,7 +272,7 @@ int8_t I2Cdev::readBytes(uint8_t devAddr, uint8_t regAddr, uint8_t length, uint8
             // smaller chunks instead of all at once
             for (int k = 0; k < length; k += min((int)length, I2CDEVLIB_WIRE_BUFFER_LENGTH)) {
                 useWire->beginTransmission(devAddr);
-                useWire->write(regAddr);
+                useWire->write(regAddr + k);
                 useWire->endTransmission();
                 useWire->requestFrom((uint8_t)devAddr, (uint8_t)min((int)length - k, I2CDEVLIB_WIRE_BUFFER_LENGTH));
                 for (; useWire->available() && (timeout == 0 || millis() - t1 < timeout); count++) {
