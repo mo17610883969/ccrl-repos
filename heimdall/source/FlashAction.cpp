@@ -266,7 +266,7 @@ static bool flashFile(BridgeManager *bridgeManager, const PartitionFlashInfo& pa
 			return (false);
 		}
 	}
-	else // partitionFlashInfo.pitEntry->GetBinaryType() == PitEntry::kBinaryTypeApplicationProcessor
+	else if (partitionFlashInfo.pitEntry->GetBinaryType() == PitEntry::kBinaryTypeApplicationProcessor) // Phone (AP)
 	{
 		Interface::Print("Uploading %s\n", partitionFlashInfo.pitEntry->GetPartitionName());
 
@@ -281,6 +281,16 @@ static bool flashFile(BridgeManager *bridgeManager, const PartitionFlashInfo& pa
 			Interface::PrintError("%s upload failed!\n\n", partitionFlashInfo.pitEntry->GetPartitionName());
 			return (false);
 		}
+	}
+	else
+	{
+		// The binary type selects how the device routes and commits the file (AP/phone path with a
+		// partition identifier vs. CP/modem path). An unrecognised value previously fell through to the
+		// AP path, causing the device to commit this partition - and potentially later partitions in the
+		// same session - to the wrong location. Refuse to flash rather than risk corrupting the device.
+		Interface::PrintError("Partition \"%s\" has an unsupported binary type (%u); refusing to flash.\n\n",
+			partitionFlashInfo.pitEntry->GetPartitionName(), partitionFlashInfo.pitEntry->GetBinaryType());
+		return (false);
 	}
 }
 
