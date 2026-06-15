@@ -29,7 +29,7 @@ template <typename T> using name_for = typename T::name_t;
         },
         nodes);
 
-    return edge_capacities.fold_left(std::size_t{1}, [](auto acc, auto next) {
+    return edge_capacities.fold_left(std::size_t{}, [](auto acc, auto next) {
         return std::max(acc, next);
     });
 }

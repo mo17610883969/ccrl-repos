@@ -37,7 +37,7 @@ TEST_CASE("node size (overlapping actions)", "[builder]") {
 
 TEST_CASE("edge size (empty flow)", "[builder]") {
     constexpr auto g = flow::builder<>{};
-    STATIC_REQUIRE(edge_size(g) == 1);
+    STATIC_REQUIRE(edge_size(g) == 0);
 }
 
 TEST_CASE("edge size (single action)", "[builder]") {
