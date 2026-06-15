@@ -74,3 +74,29 @@ TEST_CASE("AND simplifies recursively", "[match simplify and]") {
     constexpr auto s = simplify(e);
     STATIC_REQUIRE(std::is_same_v<decltype(s), test_matcher const>);
 }
+
+// Regression: a leaf that defines its own `implies` overloads (like
+// msg::equal_to) must still drop the `always` identity. Mirrors the or_t
+// regression for the `and` identity element.
+TEST_CASE("Left identity with self-implying leaf: T ∧ X -> X",
+          "[match simplify and]") {
+    constexpr auto e = and_t<always_t, rel_matcher<std::less<>, 5>>{};
+    constexpr auto s = simplify(e);
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), rel_matcher<std::less<>, 5> const>);
+}
+
+TEST_CASE("Right identity with self-implying leaf: X ∧ T -> X",
+          "[match simplify and]") {
+    constexpr auto e = and_t<rel_matcher<std::less<>, 5>, always_t>{};
+    constexpr auto s = simplify(e);
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), rel_matcher<std::less<>, 5> const>);
+}
+
+TEST_CASE("all of a single self-implying leaf yields that leaf",
+          "[match simplify and]") {
+    constexpr auto s = all(rel_matcher<std::less<>, 5>{});
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), rel_matcher<std::less<>, 5> const>);
+}

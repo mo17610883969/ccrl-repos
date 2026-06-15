@@ -74,3 +74,30 @@ TEST_CASE("OR simplifies recursively", "[match simplify or]") {
     constexpr auto s = simplify(e);
     STATIC_REQUIRE(std::is_same_v<decltype(s), test_matcher const>);
 }
+
+// Regression: a leaf that defines its own `implies` overloads (like
+// msg::equal_to) must still drop the `never` identity. Previously the identity
+// implication lived in a greedy auto&& friend that such a leaf's overloads
+// could shadow, leaving never_t in the simplified type.
+TEST_CASE("Left identity with self-implying leaf: F ∨ X -> X",
+          "[match simplify or]") {
+    constexpr auto e = or_t<never_t, rel_matcher<std::less<>, 5>>{};
+    constexpr auto s = simplify(e);
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), rel_matcher<std::less<>, 5> const>);
+}
+
+TEST_CASE("Right identity with self-implying leaf: X ∨ F -> X",
+          "[match simplify or]") {
+    constexpr auto e = or_t<rel_matcher<std::less<>, 5>, never_t>{};
+    constexpr auto s = simplify(e);
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), rel_matcher<std::less<>, 5> const>);
+}
+
+TEST_CASE("any of a single self-implying leaf yields that leaf",
+          "[match simplify or]") {
+    constexpr auto s = any(rel_matcher<std::less<>, 5>{});
+    STATIC_REQUIRE(
+        std::is_same_v<decltype(s), rel_matcher<std::less<>, 5> const>);
+}

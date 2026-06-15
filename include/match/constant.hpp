@@ -6,10 +6,9 @@
 
 #include <stdx/ct_string.hpp>
 
-// NOTE: the implication overloads in this file are crafted to be high priority,
-// to avoid ambiguity. Hence always_t and never_t define friend overloads that
-// take "greedy" unconstrained forwarding references, and a specific overload is
-// provided for F => T.
+// NOTE: the identity-element implications (`never` implies anything; anything
+// implies `always`) live in the default `implies` implementation in
+// implies.hpp, so they are handled there rather than via overloads here.
 
 namespace match {
 struct always_t {
@@ -24,12 +23,6 @@ struct always_t {
     }
     [[nodiscard]] constexpr static auto describe_match(auto const &) {
         return describe();
-    }
-
-  private:
-    [[nodiscard]] friend constexpr auto tag_invoke(implies_t, auto &&, always_t)
-        -> bool {
-        return true;
     }
 };
 
@@ -52,19 +45,10 @@ struct never_t {
         -> always_t {
         return {};
     }
-
-    [[nodiscard]] friend constexpr auto tag_invoke(implies_t, never_t, auto &&)
-        -> bool {
-        return true;
-    }
 };
 
 [[nodiscard]] constexpr auto tag_invoke(negate_t, always_t) -> never_t {
     return {};
-}
-
-[[nodiscard]] constexpr auto tag_invoke(implies_t, never_t, always_t) -> bool {
-    return true;
 }
 
 constexpr always_t always{};

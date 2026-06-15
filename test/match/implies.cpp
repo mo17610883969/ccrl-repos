@@ -12,6 +12,11 @@ TEST_CASE("false => X", "[match implies]") {
     STATIC_REQUIRE(match::implies(match::never, test_matcher{}));
 }
 
+TEST_CASE("false => X for a leaf with its own implies overloads",
+          "[match implies]") {
+    STATIC_REQUIRE(match::implies(match::never, rel_matcher<std::less<>, 5>{}));
+}
+
 TEST_CASE("X => true", "[match implies]") {
     STATIC_REQUIRE(match::implies(test_matcher{}, match::always));
 }
