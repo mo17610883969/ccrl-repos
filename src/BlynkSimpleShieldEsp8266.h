@@ -49,7 +49,10 @@ class BlynkTransportShieldEsp8266
         while (len) {
             if (client->getUart()->available()) {
                 uint8_t b = client->getUart()->read();
-                buffer.put(b);
+                if (!buffer.tryPut(b)) {
+                    BLYNK_LOG1(BLYNK_F("FIFO full, dropping data"));
+                    return;
+                }
                 len--;
             }
         }
