@@ -100,20 +100,33 @@ struct dynamic_enable_policy {
             }
         }
 
-        // otherwise, an IRQ is ON if:
-        // ANY of its flows are ON
-        constexpr auto flows_bs = Flows{typename Irq::flows_t{}};
-        auto const on_by_flows = (flow_enables & flows_bs).any();
+        // a leaf IRQ has no flows and no children, so there are no further
+        // contingencies: having passed the name and resource checks above it
+        // is ON. (Without this, the flows/children disjunction below is
+        // vacuously false, so such an IRQ could never be enabled.)
+        constexpr auto has_flows =
+            not boost::mp11::mp_empty<typename Irq::flows_t>::value;
+        constexpr auto has_children =
+            stdx::tuple_size_v<std::remove_cvref_t<decltype(Irq::children)>> !=
+            0;
+        if constexpr (not has_flows and not has_children) {
+            return true;
+        } else {
+            // otherwise, an IRQ is ON if:
+            // ANY of its flows are ON
+            constexpr auto flows_bs = Flows{typename Irq::flows_t{}};
+            auto const on_by_flows = (flow_enables & flows_bs).any();
 
-        // or ANY of its children are ON (by the same reasoning)
-        auto const on_by_children = stdx::any_of(
-            [&]<typename Child>(Child) {
-                return is_on<Child>(named_enables, resource_enables,
-                                    flow_enables);
-            },
-            Irq::children);
+            // or ANY of its children are ON (by the same reasoning)
+            auto const on_by_children = stdx::any_of(
+                [&]<typename Child>(Child) {
+                    return is_on<Child>(named_enables, resource_enables,
+                                        flow_enables);
+                },
+                Irq::children);
 
-        return on_by_flows or on_by_children;
+            return on_by_flows or on_by_children;
+        }
     }
 };
 

@@ -121,17 +121,21 @@ auto reset_noflows_dynamic_state() -> void {
 }
 } // namespace
 
-TEST_CASE("dynamic init does not enable with no flows",
+TEST_CASE("dynamic init enables flow-less leaf IRQs (gated only by name)",
           "[dynamic controller]") {
     using namespace groov::literals;
     reset_noflows_dynamic_state();
     noflows_dynamic_t::init();
 
+    // sub0/sub1 have no flows and no children, so they are gated only by name
+    // and resources (all satisfied after init) and are therefore enabled
     auto v = groov::test::get_value<G>("enable"_r);
-    CHECK(not v);
+    REQUIRE(v);
+    CHECK(*v == (EN0::mask<std::uint32_t> | EN1::mask<std::uint32_t>));
 
     v = groov::test::get_value<G>("enable_top"_r);
-    CHECK(not v);
+    REQUIRE(v);
+    CHECK(*v == EN_TOP::mask<std::uint32_t>);
 }
 
 namespace {

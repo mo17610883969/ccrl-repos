@@ -229,3 +229,30 @@ TEST_CASE("dynamic_enable_policy: is_on (parent with no resources/flows)",
     STATIC_CHECK(
         P::is_on<alt_parent>(name_enables, rsrc_enables, flow_enables));
 }
+
+namespace {
+struct leaf_irq {
+    constexpr static auto name = stdx::ct_string{"leaf"};
+    using name_t = stdx::cts_t<name>;
+
+    constexpr static auto children = stdx::tuple{};
+    using resources_t = interrupt::resource_list<>;
+    using flows_t = stdx::type_list<>;
+};
+
+using leaf_names_t = stdx::type_bitset<leaf_irq::name_t>;
+} // namespace
+
+TEST_CASE("dynamic_enable_policy: is_on (leaf with no flows or children)",
+          "[policies]") {
+    // a leaf IRQ with no flows, children or resources is gated only by name
+    constexpr auto rsrc_enables = resource_enables_t{};
+    constexpr auto flow_enables = flow_enables_t{};
+
+    // enabled by name => on
+    STATIC_CHECK(P::is_on<leaf_irq>(leaf_names_t{stdx::all_bits}, rsrc_enables,
+                                    flow_enables));
+    // disabled by name => off
+    STATIC_CHECK(
+        not P::is_on<leaf_irq>(leaf_names_t{}, rsrc_enables, flow_enables));
+}
