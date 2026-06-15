@@ -121,6 +121,13 @@ namespace chaiscript {
     static std::string to_json(const Boxed_Value &t_bv) { return to_json_object(t_bv).dump(); }
 
     static json::JSON to_json_object(const Boxed_Value &t_bv) {
+      // Check for null first: it is a cheap, non-throwing predicate, whereas the
+      // type probes below each throw+catch on failure. A null value can never
+      // satisfy any of those casts, so handling it here avoids cascading through
+      // every catch block (expensive on platforms with costly exception unwinding).
+      if (t_bv.is_null())
+        return json::JSON(); // a null value
+
       try {
         const std::map<std::string, Boxed_Value> m = chaiscript::boxed_cast<const std::map<std::string, Boxed_Value> &>(t_bv);
 
@@ -179,9 +186,6 @@ namespace chaiscript {
       } catch (const chaiscript::exception::bad_boxed_cast &) {
         // not a dynamic object
       }
-
-      if (t_bv.is_null())
-        return json::JSON(); // a null value
 
       throw std::runtime_error("Unknown object type to convert to JSON");
     }
