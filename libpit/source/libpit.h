@@ -226,7 +226,7 @@ namespace libpit
 				// This isn't strictly necessary but ensures no junk is left in our PIT file.
 				memset(this->flashFilename, 0, kFlashFilenameMaxLength);
 
-				if (strlen(partitionName) < kFlashFilenameMaxLength)
+				if (strlen(flashFilename) < kFlashFilenameMaxLength)
 					strcpy(this->flashFilename, flashFilename);
 				else
 					memcpy(this->flashFilename, flashFilename, kFlashFilenameMaxLength - 1);
@@ -242,7 +242,7 @@ namespace libpit
 				// This isn't strictly necessary but ensures no junk is left in our PIT file.
 				memset(this->fotaFilename, 0, kFotaFilenameMaxLength);
 
-				if (strlen(partitionName) < kFotaFilenameMaxLength)
+				if (strlen(fotaFilename) < kFotaFilenameMaxLength)
 					strcpy(this->fotaFilename, fotaFilename);
 				else
 					memcpy(this->fotaFilename, fotaFilename, kFotaFilenameMaxLength - 1);
