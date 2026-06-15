@@ -456,56 +456,74 @@ struct dynamic_controller {
 
     template <typename... Ts, typename... Policies>
     static auto enable(Policies...) -> void {
-        conc::call_in_critical_section<mutex_t>([] {
-            constexpr auto affected_irqs = compute_affected_irqs<
-                detail::select_propagate_policy_t<no_propagate_t, Policies...>,
-                Ts...>();
-            (enable_one<Ts, detail::select_unknown_policy_t<error_unknowns_t,
-                                                            Policies...>>(),
-             ...);
-            update(affected_irqs);
-        });
+        // An empty pack changes no enable state and affects no IRQs, so there
+        // is no work to protect: skip entering the critical section entirely.
+        if constexpr (sizeof...(Ts) != 0) {
+            conc::call_in_critical_section<mutex_t>([] {
+                constexpr auto affected_irqs = compute_affected_irqs<
+                    detail::select_propagate_policy_t<no_propagate_t,
+                                                      Policies...>,
+                    Ts...>();
+                (enable_one<Ts, detail::select_unknown_policy_t<
+                                    error_unknowns_t, Policies...>>(),
+                 ...);
+                update(affected_irqs);
+            });
+        }
     }
     template <typename... Ts, typename... Policies>
     static auto disable(Policies...) -> void {
-        conc::call_in_critical_section<mutex_t>([] {
-            constexpr auto affected_irqs = compute_affected_irqs<
-                detail::select_propagate_policy_t<no_propagate_t, Policies...>,
-                Ts...>();
-            (disable_one<Ts, detail::select_unknown_policy_t<error_unknowns_t,
-                                                             Policies...>>(),
-             ...);
-            update(affected_irqs);
-        });
+        // An empty pack changes no enable state and affects no IRQs, so there
+        // is no work to protect: skip entering the critical section entirely.
+        if constexpr (sizeof...(Ts) != 0) {
+            conc::call_in_critical_section<mutex_t>([] {
+                constexpr auto affected_irqs = compute_affected_irqs<
+                    detail::select_propagate_policy_t<no_propagate_t,
+                                                      Policies...>,
+                    Ts...>();
+                (disable_one<Ts, detail::select_unknown_policy_t<
+                                     error_unknowns_t, Policies...>>(),
+                 ...);
+                update(affected_irqs);
+            });
+        }
     }
 
     template <stdx::ct_string... IrqNames, typename... Policies>
     static auto enable(Policies...) -> void {
-        using affected_irqs_t =
-            boost::mp11::mp_append<boost::mp11::mp_copy_if_q<
-                detail::descendants_t<Root>,
-                detail::has_name<stdx::cts_t<IrqNames>>>...>;
-        conc::call_in_critical_section<mutex_t>([] {
-            (enable_one<stdx::cts_t<IrqNames>,
-                        detail::select_unknown_policy_t<error_unknowns_t,
-                                                        Policies...>>(),
-             ...);
-            update(affected_irqs_t{});
-        });
+        // An empty pack changes no enable state and affects no IRQs, so there
+        // is no work to protect: skip entering the critical section entirely.
+        if constexpr (sizeof...(IrqNames) != 0) {
+            using affected_irqs_t =
+                boost::mp11::mp_append<boost::mp11::mp_copy_if_q<
+                    detail::descendants_t<Root>,
+                    detail::has_name<stdx::cts_t<IrqNames>>>...>;
+            conc::call_in_critical_section<mutex_t>([] {
+                (enable_one<stdx::cts_t<IrqNames>,
+                            detail::select_unknown_policy_t<error_unknowns_t,
+                                                            Policies...>>(),
+                 ...);
+                update(affected_irqs_t{});
+            });
+        }
     }
     template <stdx::ct_string... IrqNames, typename... Policies>
     static auto disable(Policies...) -> void {
-        using affected_irqs_t =
-            boost::mp11::mp_append<boost::mp11::mp_copy_if_q<
-                detail::descendants_t<Root>,
-                detail::has_name<stdx::cts_t<IrqNames>>>...>;
-        conc::call_in_critical_section<mutex_t>([] {
-            (disable_one<stdx::cts_t<IrqNames>,
-                         detail::select_unknown_policy_t<error_unknowns_t,
-                                                         Policies...>>(),
-             ...);
-            update(affected_irqs_t{});
-        });
+        // An empty pack changes no enable state and affects no IRQs, so there
+        // is no work to protect: skip entering the critical section entirely.
+        if constexpr (sizeof...(IrqNames) != 0) {
+            using affected_irqs_t =
+                boost::mp11::mp_append<boost::mp11::mp_copy_if_q<
+                    detail::descendants_t<Root>,
+                    detail::has_name<stdx::cts_t<IrqNames>>>...>;
+            conc::call_in_critical_section<mutex_t>([] {
+                (disable_one<stdx::cts_t<IrqNames>,
+                             detail::select_unknown_policy_t<error_unknowns_t,
+                                                             Policies...>>(),
+                 ...);
+                update(affected_irqs_t{});
+            });
+        }
     }
 };
 } // namespace interrupt
