@@ -2,14 +2,24 @@
 
 #include <match/concepts.hpp>
 
+#include <type_traits>
 #include <utility>
 
 namespace match {
+struct always_t;
+struct never_t;
+
 constexpr inline class implies_t {
     template <matcher X, matcher Y>
     [[nodiscard]] friend constexpr auto tag_invoke(implies_t, X const &,
                                                    Y const &) -> bool {
-        return std::is_same_v<X, Y>;
+        if constexpr (std::is_same_v<Y, always_t>) {
+            return true; // X => true
+        } else if constexpr (std::is_same_v<X, never_t>) {
+            return true; // false => X
+        } else {
+            return std::is_same_v<X, Y>;
+        }
     }
 
   public:

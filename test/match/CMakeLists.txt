@@ -9,6 +9,7 @@ add_tests(
     predicate
     simplify_and
     simplify_custom
+    simplify_identity
     simplify_not
     simplify_or
     sum_of_products
