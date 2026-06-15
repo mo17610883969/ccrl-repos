@@ -100,7 +100,18 @@ struct dynamic_enable_policy {
             }
         }
 
-        // otherwise, an IRQ is ON if:
+        // otherwise, a leaf IRQ (no flows, no children) is ON if name and
+        // resource checks pass — there is nothing else to gate it
+        constexpr auto has_flows =
+            not boost::mp11::mp_empty<typename Irq::flows_t>::value;
+        constexpr auto has_children =
+            stdx::tuple_size_v<std::remove_cvref_t<decltype(Irq::children)>> >
+            0;
+        if constexpr (not has_flows and not has_children) {
+            return true;
+        }
+
+        // an IRQ with flows/children is ON if:
         // ANY of its flows are ON
         constexpr auto flows_bs = Flows{typename Irq::flows_t{}};
         auto const on_by_flows = (flow_enables & flows_bs).any();

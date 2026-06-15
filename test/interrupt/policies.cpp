@@ -229,3 +229,69 @@ TEST_CASE("dynamic_enable_policy: is_on (parent with no resources/flows)",
     STATIC_CHECK(
         P::is_on<alt_parent>(name_enables, rsrc_enables, flow_enables));
 }
+
+namespace {
+struct leaf_no_flows {
+    constexpr static auto name = stdx::ct_string{"lf"};
+    using name_t = stdx::cts_t<name>;
+
+    constexpr static auto children = stdx::tuple{};
+    using resources_t = interrupt::resource_list<resource<name>>;
+    using flows_t = stdx::type_list<>;
+};
+
+struct leaf_no_flows_no_resources {
+    constexpr static auto name = stdx::ct_string{"lfn"};
+    using name_t = stdx::cts_t<name>;
+
+    constexpr static auto children = stdx::tuple{};
+    using resources_t = interrupt::resource_list<>;
+    using flows_t = stdx::type_list<>;
+};
+} // namespace
+
+TEST_CASE("dynamic_enable_policy: is_on (leaf IRQ with no flows, no children)",
+          "[policies]") {
+    // name + resource enabled => leaf IRQ should be ON
+    constexpr auto name_enables = stdx::type_bitset<
+        leaf_no_flows::name_t>{stdx::type_list<leaf_no_flows::name_t>{}};
+    constexpr auto rsrc_enables = stdx::type_bitset<resource<"lf">>{
+        stdx::type_list<resource<"lf">>{}};
+    constexpr auto flow_enables = stdx::type_bitset<>{};
+    STATIC_CHECK(
+        P::is_on<leaf_no_flows>(name_enables, rsrc_enables, flow_enables));
+}
+
+TEST_CASE("dynamic_enable_policy: is_on (leaf IRQ with no flows, no children, "
+          "no resources)",
+          "[policies]") {
+    // name enabled, no resources needed => leaf IRQ should be ON
+    constexpr auto name_enables = stdx::type_bitset<
+        leaf_no_flows_no_resources::name_t>{
+        stdx::type_list<leaf_no_flows_no_resources::name_t>{}};
+    constexpr auto rsrc_enables = stdx::type_bitset<>{};
+    constexpr auto flow_enables = stdx::type_bitset<>{};
+    STATIC_CHECK(P::is_on<leaf_no_flows_no_resources>(name_enables, rsrc_enables,
+                                                      flow_enables));
+}
+
+TEST_CASE("dynamic_enable_policy: is_on (leaf IRQ off by name)", "[policies]") {
+    // name NOT enabled => leaf IRQ should be OFF even with no flows/children
+    constexpr auto name_enables = stdx::type_bitset<leaf_no_flows::name_t>{};
+    constexpr auto rsrc_enables = stdx::type_bitset<resource<"lf">>{
+        stdx::type_list<resource<"lf">>{}};
+    constexpr auto flow_enables = stdx::type_bitset<>{};
+    STATIC_CHECK(
+        not P::is_on<leaf_no_flows>(name_enables, rsrc_enables, flow_enables));
+}
+
+TEST_CASE("dynamic_enable_policy: is_on (leaf IRQ off by resource)",
+          "[policies]") {
+    // name enabled but required resource NOT enabled => leaf IRQ should be OFF
+    constexpr auto name_enables = stdx::type_bitset<
+        leaf_no_flows::name_t>{stdx::type_list<leaf_no_flows::name_t>{}};
+    constexpr auto rsrc_enables = stdx::type_bitset<resource<"lf">>{};
+    constexpr auto flow_enables = stdx::type_bitset<>{};
+    STATIC_CHECK(
+        not P::is_on<leaf_no_flows>(name_enables, rsrc_enables, flow_enables));
+}

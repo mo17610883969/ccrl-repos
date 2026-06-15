@@ -121,17 +121,40 @@ auto reset_noflows_dynamic_state() -> void {
 }
 } // namespace
 
-TEST_CASE("dynamic init does not enable with no flows",
+TEST_CASE("dynamic init enables with no flows (leaf IRQs)",
           "[dynamic controller]") {
     using namespace groov::literals;
     reset_noflows_dynamic_state();
     noflows_dynamic_t::init();
 
+    // leaf IRQs (no flows, no children) should be enabled by name + resource
     auto v = groov::test::get_value<G>("enable"_r);
-    CHECK(not v);
+    REQUIRE(v);
+    CHECK(*v == (EN0::mask<std::uint32_t> | EN1::mask<std::uint32_t>));
 
+    // parent shared_irq should also be enabled (children are ON)
     v = groov::test::get_value<G>("enable_top"_r);
-    CHECK(not v);
+    REQUIRE(v);
+    CHECK(*v == EN_TOP::mask<std::uint32_t>);
+}
+
+TEST_CASE("control leaf IRQ (no flows, no children) by name",
+          "[dynamic controller]") {
+    using namespace groov::literals;
+    reset_noflows_dynamic_state();
+    noflows_dynamic_t::init();
+
+    // disable a leaf IRQ by name
+    noflows_dynamic_t::disable<"sub0">();
+    auto v = groov::test::get_value<G>("enable"_r);
+    REQUIRE(v);
+    CHECK(*v == EN1::mask<std::uint32_t>);
+
+    // re-enable the same leaf IRQ by name — the enable bit must be set
+    noflows_dynamic_t::enable<"sub0">();
+    v = groov::test::get_value<G>("enable"_r);
+    REQUIRE(v);
+    CHECK(*v == (EN0::mask<std::uint32_t> | EN1::mask<std::uint32_t>));
 }
 
 namespace {
