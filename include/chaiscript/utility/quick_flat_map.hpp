@@ -73,7 +73,7 @@ namespace chaiscript::utility {
     template<typename M>
     auto insert_or_assign(Key &&key, M &&m) {
       if (auto itr = find(key); itr != data.end()) {
-        *itr = std::forward<M>(m);
+        itr->second = std::forward<M>(m);
         return std::pair{itr, false};
       } else {
         grow();
