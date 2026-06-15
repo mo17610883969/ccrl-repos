@@ -1105,7 +1105,7 @@ bool BridgeManager::SendFile(FILE *file, unsigned int destination, unsigned int 
 			// Response
 			SendFilePartResponse *sendFilePartResponse = new SendFilePartResponse();
 			success = ReceivePacket(sendFilePartResponse);
-			int receivedPartIndex = sendFilePartResponse->GetPartIndex();
+			unsigned int receivedPartIndex = sendFilePartResponse->GetPartIndex();
 
 			delete sendFilePartResponse;
 
@@ -1134,16 +1134,9 @@ bool BridgeManager::SendFile(FILE *file, unsigned int destination, unsigned int 
 					// Response
 					sendFilePartResponse = new SendFilePartResponse();
 					success = ReceivePacket(sendFilePartResponse);
-					unsigned int receivedPartIndex = sendFilePartResponse->GetPartIndex();
+					receivedPartIndex = sendFilePartResponse->GetPartIndex();
 
 					delete sendFilePartResponse;
-
-					if (receivedPartIndex != filePartIndex)
-					{
-						Interface::PrintErrorSameLine("\n");
-						Interface::PrintError("Expected file part index: %d Received: %d\n", filePartIndex, receivedPartIndex);
-						return (false);
-					}
 
 					if (success)
 						break;
