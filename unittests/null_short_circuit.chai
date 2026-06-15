@@ -1,0 +1,20 @@
+var p = null;
+
+// With correct C++-style short-circuit semantics, the right-hand side
+// (p.method()) must NOT be evaluated, so dereferencing the null `p`
+// never happens and this script completes cleanly.
+var a = false && p.method();
+assert_equal(false, a);
+
+// Mirror case for ||: right side must be skipped when left is already true.
+var b = true || p.method();
+assert_equal(true, b);
+
+// Chained forms must also stop at the deciding operand.
+var c = false && false && p.method();
+assert_equal(false, c);
+
+var d = true || true || p.method();
+assert_equal(true, d);
+
+print("null short-circuit test passed");

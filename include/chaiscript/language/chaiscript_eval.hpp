@@ -1949,8 +1949,11 @@ namespace chaiscript {
       }
 
       Boxed_Value eval_internal(const chaiscript::detail::Dispatch_State &t_ss) const override {
-        return const_var(this->get_bool_condition(this->children[0]->eval(t_ss), t_ss)
-                         && this->get_bool_condition(this->children[1]->eval(t_ss), t_ss));
+        // Short-circuit: the right-hand child is only evaluated when the left side is true.
+        if (!this->get_bool_condition(this->children[0]->eval(t_ss), t_ss)) {
+          return const_var(false);
+        }
+        return const_var(this->get_bool_condition(this->children[1]->eval(t_ss), t_ss));
       }
     };
 
@@ -1962,8 +1965,11 @@ namespace chaiscript {
       }
 
       Boxed_Value eval_internal(const chaiscript::detail::Dispatch_State &t_ss) const override {
-        return const_var(this->get_bool_condition(this->children[0]->eval(t_ss), t_ss)
-                         || this->get_bool_condition(this->children[1]->eval(t_ss), t_ss));
+        // Short-circuit: the right-hand child is only evaluated when the left side is false.
+        if (this->get_bool_condition(this->children[0]->eval(t_ss), t_ss)) {
+          return const_var(true);
+        }
+        return const_var(this->get_bool_condition(this->children[1]->eval(t_ss), t_ss));
       }
     };
   } // namespace eval
