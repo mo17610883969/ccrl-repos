@@ -95,6 +95,7 @@ static_assert(_MSC_FULL_VER >= 190024210, "Visual C++ 2015 Update 3 or later req
 
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 namespace chaiscript {
@@ -205,7 +206,15 @@ namespace chaiscript {
           }
           break;
         default:
-          break;
+          // Any character that is not part of a floating point literal is an
+          // error rather than something to silently ignore. The lexer only ever
+          // hands this function strings made of [0-9 . e E + -] (the float/exponent
+          // sign characters), all of which are matched by the cases above, so this
+          // branch is unreachable from the normal parser/JSON flow. It exists to
+          // protect direct callers (e.g. parsing untrusted/serial input) from
+          // having trailing garbage like "3.14xyz" be quietly truncated to 3.14.
+          throw std::invalid_argument(std::string("parse_num: unexpected character '") + c
+                                      + "' in floating point literal \"" + std::string(t_str) + '"');
       }
     }
     return exponent ? base * std::pow(T(10), t * static_cast<T>(exponent)) : t;
