@@ -69,15 +69,11 @@ void SimpleTimer::run() {
             // is it time to process this timer ?
             // see http://arduino.cc/forum/index.php/topic,124048.msg932592.html#msg932592
 
-            if ((current_millis - timer[i].prev_millis) >= timer[i].delay) {
+            if (timer[i].delay > 0 && (current_millis - timer[i].prev_millis) >= timer[i].delay) {
 
-                if (timer[i].delay) {
-                    unsigned long skipTimes = (current_millis - timer[i].prev_millis) / timer[i].delay;
-                    // update time
-                    timer[i].prev_millis += timer[i].delay * skipTimes;
-                } else {
-                    timer[i].prev_millis = current_millis;
-                }
+                unsigned long skipTimes = (current_millis - timer[i].prev_millis) / timer[i].delay;
+                // update time
+                timer[i].prev_millis += timer[i].delay * skipTimes;
 
                 // check if the timer callback has to be executed
                 if (timer[i].enabled) {
@@ -198,6 +194,12 @@ int SimpleTimer::setupTimer(unsigned long d, timer_callback_p f, void* p, uint16
 
 bool SimpleTimer::changeInterval(unsigned numTimer, unsigned long d) {
     if (numTimer >= MAX_TIMERS) {
+        return false;
+    }
+
+    // Reject delay=0: it would cause the timer to fire on every run() call,
+    // starving the main loop. Use disable() to stop a timer instead.
+    if (d == 0) {
         return false;
     }
 
