@@ -49,6 +49,69 @@ void Base64Test::onRun() {
     OATPP_ASSERT(message == decoded)
   }
 
+  // SECURITY: Verify truncated Base64 input is rejected (silent truncation fix)
+
+  // Test: posDiff == 1 — mathematically impossible (1 leftover char)
+  {
+    bool caught = false;
+    try {
+      oatpp::encoding::Base64::decode("Y", 1);  // "Y" = 1 char, impossible
+    } catch (const oatpp::encoding::Base64::DecodingError& e) {
+      caught = true;
+      OATPP_LOGv(TAG, "Correctly rejected 1-char input: {}", e.what())
+    }
+    OATPP_ASSERT(caught)
+  }
+
+  // Test: posDiff == 2 — truncated (missing 2 chars + padding)
+  // Original "ab" → "YWI=" (4 chars), truncated to "YW" (2 chars)
+  {
+    bool caught = false;
+    try {
+      oatpp::encoding::Base64::decode("YW", 2);  // Missing padding '=='
+    } catch (const oatpp::encoding::Base64::DecodingError& e) {
+      caught = true;
+      OATPP_LOGv(TAG, "Correctly rejected truncated 2-char input: {}", e.what())
+    }
+    OATPP_ASSERT(caught)
+  }
+
+  // Test: posDiff == 3 — truncated (missing 1 char + padding)
+  // Original "abc" → "YWJj" (4 chars), truncated to "YWJ" (3 chars)
+  {
+    bool caught = false;
+    try {
+      oatpp::encoding::Base64::decode("YWJ", 3);  // Missing padding '='
+    } catch (const oatpp::encoding::Base64::DecodingError& e) {
+      caught = true;
+      OATPP_LOGv(TAG, "Correctly rejected truncated 3-char input: {}", e.what())
+    }
+    OATPP_ASSERT(caught)
+  }
+
+  // Test: Properly padded input still works
+  {
+    oatpp::String decoded = oatpp::encoding::Base64::decode("YWI=");  // "ab"
+    OATPP_ASSERT(decoded->size() == 2)
+    OATPP_ASSERT(decoded == "ab")
+  }
+
+  // Test: Input with no padding needed (4-char multiple) still works
+  {
+    oatpp::String decoded = oatpp::encoding::Base64::decode("YWJj");  // "abc"
+    OATPP_ASSERT(decoded->size() == 3)
+    OATPP_ASSERT(decoded == "abc")
+  }
+
+  // Test: isBase64String returns false for truncated input
+  {
+    OATPP_ASSERT(!oatpp::encoding::Base64::isBase64String("YW", 2))
+    OATPP_ASSERT(!oatpp::encoding::Base64::isBase64String("YWJ", 3))
+    OATPP_ASSERT(!oatpp::encoding::Base64::isBase64String("Y", 1))
+    OATPP_ASSERT(oatpp::encoding::Base64::isBase64String("YWI=", 4))
+    OATPP_ASSERT(oatpp::encoding::Base64::isBase64String("YWJj", 4))
+  }
+
 }
   
 }}}

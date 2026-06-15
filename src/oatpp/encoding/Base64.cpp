@@ -91,9 +91,37 @@ v_buff_size Base64::calcDecodedStringSize(const char* data, v_buff_size size, v_
   v_buff_size size4 = i >> 2;
   v_buff_size size4d = i - (size4 << 2);
   v_buff_size resultSize = size4 * 3;
+
+  /*
+   * SECURITY FIX: Reject truncated/incomplete Base64 input.
+   *
+   * Valid Base64 (RFC 4648) always produces output in multiples of 4 characters.
+   * When the encoder produces a partial group, it MUST include padding ('='):
+   *   - 1 byte  → 2 chars + 2 padding (e.g., "YQ==")
+   *   - 2 bytes → 3 chars + 1 padding (e.g., "YWI=")
+   *   - 3 bytes → 4 chars + 0 padding (e.g., "YWJj")
+   *
+   * A remainder (size4d) of 1 is mathematically impossible in valid Base64.
+   * Remainders of 2 or 3 indicate truncated data (missing padding characters).
+   *
+   * Previously, this function silently accepted incomplete groups, causing decode()
+   * to return fewer bytes than expected without raising an error. This enabled:
+   *   - Silent truncation attacks on HTTP Basic Auth
+   *   - Corrupted JWT token processing
+   *   - Downstream code operating on incomplete binary data
+   *
+   * The fix rejects any input where size4d != 0, enforcing strict RFC 4648 compliance.
+   * Applications that intentionally use unpadded Base64 (e.g., some JWT libraries)
+   * should add padding before calling decode(), or use a separate unpadded variant.
+   */
   if(size4d > 0) {
-    resultSize += size4d - 1;
+    // Truncated or incomplete Base64 - reject to prevent silent data corruption.
+    // Return -2 (distinct from -1 which indicates invalid characters) so decode()
+    // can provide a specific error message about missing padding.
+    base64StrLength = i;
+    return -2;
   }
+
   return resultSize;
   
 }
@@ -154,8 +182,13 @@ oatpp::String Base64::decode(const char* data, v_buff_size size, const char* aux
   
   v_buff_size base64StrLength;
   auto resultSize = calcDecodedStringSize(data, size, base64StrLength, auxiliaryChars);
+  if(resultSize == -2) {
+    throw DecodingError("Truncated Base64 input: data ends with incomplete group (remainder of "
+                        "1-3 chars without padding). Ensure input includes proper '=' padding");
+  }
   if(resultSize < 0) {
-    throw DecodingError("Data is no base64 string. Make sure that auxiliaryChars match with encoder alphabet");
+    throw DecodingError("Invalid Base64 input: contains non-base64 character or "
+                        "auxiliaryChars do not match encoder alphabet");
   }
   
   auto result = oatpp::String(resultSize);
@@ -175,18 +208,23 @@ oatpp::String Base64::decode(const char* data, v_buff_size size, const char* aux
     pos += 4;
   }
   
+  /*
+   * Defense-in-depth: After the main loop, posDiff should always be 0.
+   * Since calcDecodedStringSize now rejects inputs where base64StrLength % 4 != 0,
+   * any non-zero posDiff here indicates either:
+   *   1. calcDecodedStringSize was bypassed or modified (defense in depth)
+   *   2. A logic error in the main loop
+   * We explicitly reject all non-zero remainders to prevent silent truncation.
+   */
   v_buff_size posDiff = base64StrLength - pos;
   if(posDiff == 3) {
-    v_char8 b0 = getAlphabetCharIndex(static_cast<v_char8>(data[pos]), auxiliaryChars);
-    v_char8 b1 = getAlphabetCharIndex(static_cast<v_char8>(data[pos + 1]), auxiliaryChars);
-    v_char8 b2 = getAlphabetCharIndex(static_cast<v_char8>(data[pos + 2]), auxiliaryChars);
-    resultData[0] = static_cast<v_char8>((b0 << 2) | ((b1 >> 4) & 3));
-    resultData[1] = static_cast<v_char8>(((b1 & 15) << 4) | ((b2 >> 2) & 15));
+    throw DecodingError("Truncated Base64 input: 3 remaining chars without padding (expected 4-char group or padding '=')");
   } else if(posDiff == 2) {
-    v_char8 b0 = getAlphabetCharIndex(static_cast<v_char8>(data[pos]), auxiliaryChars);
-    v_char8 b1 = getAlphabetCharIndex(static_cast<v_char8>(data[pos + 1]), auxiliaryChars);
-    resultData[0] = static_cast<v_char8>((b0 << 2) | ((b1 >> 4) & 3));
+    throw DecodingError("Truncated Base64 input: 2 remaining chars without padding (expected 4-char group or padding '==')");
+  } else if(posDiff == 1) {
+    throw DecodingError("Invalid Base64 input: 1 remaining char is mathematically impossible (minimum 2 chars needed to encode 1 byte)");
   }
+  /* posDiff == 0: all data processed correctly */
   
   return result;
   
