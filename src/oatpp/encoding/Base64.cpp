@@ -90,6 +90,13 @@ v_buff_size Base64::calcDecodedStringSize(const char* data, v_buff_size size, v_
   
   v_buff_size size4 = i >> 2;
   v_buff_size size4d = i - (size4 << 2);
+  if(size4d == 1) {
+    // A remainder of exactly one base64 character is impossible for any valid
+    // base64 encoding: a single 6-bit character cannot represent a whole byte.
+    // This state only arises when the encoded data was truncated. Reject it
+    // instead of silently dropping the orphan character.
+    return -1;
+  }
   v_buff_size resultSize = size4 * 3;
   if(size4d > 0) {
     resultSize += size4d - 1;
